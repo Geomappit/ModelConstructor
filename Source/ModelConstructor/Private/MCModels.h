@@ -23,6 +23,8 @@ namespace MCModels
 		inline const TCHAR* Folder = TEXT("ModelConstructor.Folder");
 		inline const TCHAR* DisplayName = TEXT("ModelConstructor.DisplayName");
 		inline const TCHAR* SourceFile = TEXT("ModelConstructor.SourceFile");
+		/** A label the user gives the model to group the model list. */
+		inline const TCHAR* Category = TEXT("ModelConstructor.Category");
 		/** "true" when Settings is set. Small, so it can go in the asset registry. */
 		inline const TCHAR* HasSettings = TEXT("ModelConstructor.HasSettings");
 		/** The template the import started from, with " (changed)" when settings were edited after choosing it. */
@@ -63,6 +65,9 @@ namespace MCModels
 	int32 WriteManifest(UObject* Scene, const FString& Folder);
 
 	bool SetDisplayName(const FString& ScenePath, const FString& Name, FString& OutError);
+
+	/** Sets the category label on the scene asset and saves it. An empty name clears it. */
+	bool SetCategory(const FString& ScenePath, const FString& Category, FString& OutError);
 
 	/** Settings as Name=Value lines, one per saved setting. */
 	FString ExportSettings(const UMCSettings& Settings);

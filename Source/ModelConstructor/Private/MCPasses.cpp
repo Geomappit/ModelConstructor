@@ -1,8 +1,10 @@
 // Copyright 2026 GeoMappit. Licensed under the Apache License, Version 2.0. See LICENSE in the plugin root.
 
 #include "MCPasses.h"
+#include "MCAssess.h"
 #include "MCModels.h"
 #include "MCRun.h"
+#include "MCSchedule.h"
 #include "MCSettings.h"
 #include "AssetCompilingManager.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -142,8 +144,16 @@ namespace
 		bool bWireDither = false;
 		bool bSetMasked = false;
 		bool bSetNanite = false;
+		bool bSetInstanced = false;
+		/** The schedule function call whose own outputs drive the material, with the exact output names to connect. Empty names are left alone. */
+		UMaterialExpressionMaterialFunctionCall* Schedule = nullptr;
+		FString ScheduleOpacity;
+		FString ScheduleMask;
 
-		bool HasWork() const { return Samplers.Num() > 0 || bWireDither || bSetMasked || bSetNanite; }
+		bool HasWork() const
+		{
+			return Samplers.Num() > 0 || bWireDither || bSetMasked || bSetNanite || bSetInstanced || !ScheduleOpacity.IsEmpty() || !ScheduleMask.IsEmpty();
+		}
 	};
 
 	struct FOpacitySource
@@ -538,8 +548,10 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 	const TArray<UMaterialInstanceConstant*> Instances = LoadAssets<UMaterialInstanceConstant>(Context.Folder);
 	const FVirtualTexturePlan VirtualPlan = PlanVirtualTexturesFor(Context, Materials, Instances, LoadAssets<UTexture2D>(Context.Folder));
 	const bool bSamplers = VirtualPlan.Samplers.Num() > 0;
+	const bool bConnectSchedule = S.bScheduleAnimationSupport && S.bConnectScheduleOpacityOutputs;
+	const TSet<UMaterial*> InstancedParents = S.bSetUsedWithInstancedMeshes ? MCAssess::FindInstancedParents(Context.Folder) : TSet<UMaterial*>();
 
-	if (!bConvert && !bSamplers && !bNanite)
+	if (!bConvert && !bSamplers && !bNanite && !bConnectSchedule && InstancedParents.Num() == 0)
 	{
 		Stage.State = EMCStageState::Skipped;
 		Stage.Detail = TEXT("No material option is on");
@@ -558,6 +570,9 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 	TArray<FString> Blocked;
 	TArray<FString> ConstantFallback;
 	TArray<FString> Incomplete;
+	TArray<FString> ScheduleMaskBusy;
+	TArray<FString> ScheduleIncomplete;
+	int32 ScheduleConnected = 0;
 
 	auto MakePlan = [&](UMaterial* Material) -> FMaterialPlan&
 	{
@@ -586,7 +601,30 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 		const bool bTranslucent = Material->BlendMode == BLEND_Translucent;
 		const bool bMasked = Material->BlendMode == BLEND_Masked;
 		const bool bSelected = bTranslucent || (bMasked && Plan.ExistingDither);
-		if (bCanConvert && bSelected)
+
+		// A schedule function with its own Opacity Mask output already dithers, so its outputs go straight
+		// to the material and a dither node is never added behind it.
+		UMaterialExpressionMaterialFunctionCall* Schedule = bConnectSchedule ? MCSchedule::FindCall(Material, S) : nullptr;
+		const FString ScheduleMask = MCSchedule::FindOutput(Schedule, MCSchedule::OpacityMaskOutput);
+		if (!ScheduleMask.IsEmpty())
+		{
+			Plan.Schedule = Schedule;
+			UMaterialExpression* MaskDriver = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_OpacityMask);
+			if (!MaskDriver)
+			{
+				Plan.ScheduleMask = ScheduleMask;
+			}
+			else if (MaskDriver != Schedule)
+			{
+				ScheduleMaskBusy.Add(Material->GetName());
+			}
+			if (!UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_Opacity))
+			{
+				Plan.ScheduleOpacity = MCSchedule::FindOutput(Schedule, MCSchedule::OpacityOutput);
+			}
+			Plan.bSetMasked = bConvert && bTranslucent && (!MaskDriver || MaskDriver == Schedule);
+		}
+		else if (bCanConvert && bSelected)
 		{
 			UMaterialExpression* MaskDriver = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_OpacityMask);
 			if (MaskDriver && !IsDither(MaskDriver))
@@ -601,6 +639,7 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 		}
 
 		Plan.bSetNanite = bNanite && !UMaterialEditingLibrary::HasMaterialUsage(Material, MATUSAGE_Nanite);
+		Plan.bSetInstanced = InstancedParents.Contains(Material) && !UMaterialEditingLibrary::HasMaterialUsage(Material, MATUSAGE_InstancedStaticMeshes);
 		return Plan;
 	};
 
@@ -713,6 +752,26 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 			{
 				WireDither(Material, Plan);
 			}
+			if (Plan.Schedule && (!Plan.ScheduleOpacity.IsEmpty() || !Plan.ScheduleMask.IsEmpty()))
+			{
+				bool bOk = true;
+				if (!Plan.ScheduleOpacity.IsEmpty())
+				{
+					bOk = UMaterialEditingLibrary::ConnectMaterialProperty(Plan.Schedule, Plan.ScheduleOpacity, MP_Opacity) && bOk;
+				}
+				if (!Plan.ScheduleMask.IsEmpty())
+				{
+					bOk = UMaterialEditingLibrary::ConnectMaterialProperty(Plan.Schedule, Plan.ScheduleMask, MP_OpacityMask) && bOk;
+				}
+				if (bOk)
+				{
+					++ScheduleConnected;
+				}
+				else
+				{
+					ScheduleIncomplete.Add(Material->GetName());
+				}
+			}
 			if (Plan.bSetMasked)
 			{
 				Material->BlendMode = BLEND_Masked;
@@ -722,6 +781,10 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 			{
 				// Set directly: the usage setter compiles shaders straight away, and the batch update compiles again.
 				Material->bUsedWithNanite = true;
+			}
+			if (Plan.bSetInstanced)
+			{
+				Material->bUsedWithInstancedStaticMeshes = true;
 			}
 			++Stage.Changed;
 
@@ -761,6 +824,12 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 	AddListWarning(Context.Warnings, TEXT("materials left translucent because their opacity mask is already driven by something else"), Blocked);
 	AddListWarning(Context.Warnings, TEXT("materials had no opacity source, so a constant drives the dither"), ConstantFallback);
 	AddListWarning(Context.Warnings, TEXT("materials where the dither was only partly connected"), Incomplete);
+	AddListWarning(Context.Warnings, TEXT("schedule materials kept their own opacity mask wiring, so the function's Opacity Mask output was not connected"), ScheduleMaskBusy);
+	AddListWarning(Context.Warnings, TEXT("schedule materials where the function's opacity outputs could not be connected"), ScheduleIncomplete);
+	if (ScheduleConnected > 0)
+	{
+		Context.Counters.Add(TEXT("ScheduleMaterialsConnected"), ScheduleConnected);
+	}
 	SetCountDetail(Stage);
 }
 
@@ -997,6 +1066,8 @@ void RunReport(const FContext& Context, FMCImportResult& Result, FMCStageResult&
 	AddListWarning(Context.Warnings, TEXT("materials still translucent"), Translucent);
 	AddListWarning(Context.Warnings, TEXT("material instances are translucent through a parent material outside the model folder, which is not converted"), ExternalTranslucent);
 	AddListWarning(Context.Warnings, TEXT("parent materials outside the model folder are not set Used With Nanite. The editor sets it the first time they draw, but a packaged build can show the default material until the parent is saved with it"), ExternalNoNanite);
+	AddListWarning(Context.Warnings, TEXT("parent materials outside the model folder are used by instanced actors but are not set Used With Instanced Static Meshes. A packaged build can show the default material on those actors until the parent is saved with it"),
+		MCAssess::FindOutsideParentsWithoutInstancedUsage(Context.Folder));
 	AddListWarning(Context.Warnings, TEXT("textures still over the size cap"), OverCap);
 	AddListWarning(Context.Warnings, FString::Printf(TEXT("meshes have over %lld triangles; very large meshes are slow to build and save"), LargeMeshTriangles), HugeMeshes);
 	AddListWarning(Context.Warnings, TEXT("meshes are over 100 km across, which usually means stray geometry far from the model"), FarMeshes);
@@ -1015,6 +1086,26 @@ void RunReport(const FContext& Context, FMCImportResult& Result, FMCStageResult&
 	Result.Counters.Add(TEXT("ExternalTranslucentInstances"), ExternalTranslucent.Num());
 	Result.Counters.Add(TEXT("ExternalParentsWithoutNanite"), ExternalNoNanite.Num());
 	Result.Bounds = Bounds;
+
+	if (S.bScheduleAnimationSupport && (ScheduleMaterials > 0 || ScheduleActors > 0))
+	{
+		const UMaterialFunctionInterface* Function = nullptr;
+		for (UMaterial* Material : Materials)
+		{
+			if (const UMaterialExpressionMaterialFunctionCall* Call = MCSchedule::FindCall(Material, S))
+			{
+				Function = Call->MaterialFunction;
+				break;
+			}
+		}
+		Result.Notes.Add(MCSchedule::FindPlugin(S, Function).Describe());
+	}
+	if (S.bAssessInstancing && OwnSceneActors > 0)
+	{
+		const FMCAssessment Assessment = MCAssess::Run(Context.Folder, S);
+		Result.Notes.Append(Assessment.Lines);
+		Result.Counters.Append(Assessment.Counters);
+	}
 
 	Stage.Total = Meshes.Num() + Materials.Num() + InstanceCount + Textures.Num();
 	Stage.Detail = FString::Printf(TEXT("%d meshes, %d materials, %d instances, %d textures, %d mesh actors"),

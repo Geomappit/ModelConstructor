@@ -49,9 +49,9 @@ Imported models don't need this plugin. You can share, package or ship them with
 | **Nanite ready** | Turns on Nanite for every mesh and sets the build settings in one pass, with no Dataprep recipe to maintain |
 | **Templates** | Four built-in templates cover common cases. Duplicate one to make your own, and commit it so your team imports the same way |
 | **Collision** | One box per mesh for light models, or collision on the real surface for walkthroughs and measuring |
-| **Materials and textures** | Caps texture size, turns glass into a dithered mask that Nanite can draw, and marks materials for Nanite so packaged builds show them |
+| **Materials and textures** | Caps texture size, optionally turns glass into a dithered mask that Nanite can draw, and marks materials for Nanite and for instanced meshes so packaged builds show them |
 | **Large models** | Works in batches and waits for each one, so memory stays steady on models with tens of thousands of actors |
-| **Model Manager** | Lists every model with its source file, template and level, and notes when the source has changed since the import |
+| **Model Manager** | Lists every model under your own categories, with its source file, template and level, flags a source file that is newer than the import, and assesses how much of a model could be instanced |
 | **Re-import and remove** | Replace a model with a fresh import at the same paths, or delete it and only the assets its import made |
 | **Results you can check** | Every stage reports what changed, what was already correct and how long it took, with warnings for anything worth a look |
 
@@ -123,8 +123,8 @@ A template holds the import, Nanite, collision, texture and material settings, a
 |---|---|---|---|---|
 | **Datasmith Model** | Design review, flythroughs, stills, clicking objects for details | One box per mesh | Kept as they are | Not handled |
 | **Datasmith Model with Collision** | Walkthroughs and measuring against the real surface | Real surface | Kept as they are | Not handled |
-| **Twin Sync Model** | Construction schedule playback | One box per mesh | Masked with a dither | Keep animating |
-| **Twin Sync Model with Collision** | Schedule playback with walkthroughs or measuring | Real surface, plus CPU access | Masked with a dither | Keep animating |
+| **Twin Sync Model** | Construction schedule playback | One box per mesh | Kept, the schedule function supplies the dither | Keep animating, opacity outputs connected |
+| **Twin Sync Model with Collision** | Schedule playback with walkthroughs or measuring | Real surface, plus CPU access | Kept, the schedule function supplies the dither | Keep animating, opacity outputs connected |
 
 - Built-in templates can't be changed. Select one on the **Settings** page and press **Duplicate** to make your own.
 - Project templates are text files in `Config/ModelConstructor/Templates`. Commit that folder so everyone on the project imports the same way.
@@ -194,7 +194,9 @@ Both work on models imported with Model Constructor into their own level.
 The Twin Sync templates are for models from [Twin Sync Studio](https://graphl.tech/twin-sync-studio/) that play a construction schedule:
 
 - Materials that call the schedule animation function keep showing and hiding elements as the schedule plays.
-- Translucent materials become masked with a dither, so Nanite can draw them while the schedule fades elements in and out.
+- When the schedule function has an Opacity Mask output, its Opacity output is connected to the material's Opacity and its Opacity Mask output to the material's Opacity Mask. The material then works as translucent and as masked with a dither, and no separate dither node is added. Convert Translucent To Masked With Dither is off in these templates; turn it on in a copy for models whose function has no Opacity Mask output.
+- The report names the schedule plugin and its version, and says whether its function has the Opacity Mask output.
+- The report includes an instancing assessment: how many actors repeat a mesh, and whether exporting with instancing on is worth it. Model Constructor does not instance actors itself.
 - If schedule materials are found but the schedule actor did not come in, the report says so. That usually means the schedule plugin is not enabled in the project.
 
 ## Python and Blueprint

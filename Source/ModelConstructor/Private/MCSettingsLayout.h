@@ -10,8 +10,8 @@
 class UMCSettings;
 
 /**
- * Details layout for the Settings page: shows one group of settings, each row as name, value and a short
- * description taken from the ShortHelp metadata. Reset-to-default is hidden, because the archetype of an
+ * Details layout for the Settings page: shows one group of settings, each row as a name with a short
+ * description under it, taken from the ShortHelp metadata, and the value beside them. Reset-to-default is hidden, because the archetype of an
  * edited copy is the Import page settings, not the template's own defaults.
  */
 class FMCSettingsLayout : public IDetailCustomization
@@ -31,8 +31,9 @@ public:
 
 	virtual void CustomizeDetails(IDetailLayoutBuilder& DetailBuilder) override;
 
-	/** Width of the value column, so the descriptions line up. */
-	static constexpr float ValueWidth = 240.f;
+	/** The value control is kept between these widths, so it neither stretches across the panel nor collapses. */
+	static constexpr float ValueMinWidth = 140.f;
+	static constexpr float ValueWidth = 260.f;
 
 private:
 	explicit FMCSettingsLayout(FArgs InArgs) : Args(MoveTemp(InArgs)) {}

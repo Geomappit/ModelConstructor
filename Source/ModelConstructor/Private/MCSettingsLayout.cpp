@@ -73,32 +73,38 @@ void FMCSettingsLayout::CustomizeDetails(IDetailLayoutBuilder& DetailBuilder)
 
 		// Arrays keep their element rows under the header.
 		const bool bShowChildren = Property->IsA<FArrayProperty>();
+		const FText Help = FText::FromString(Property->GetMetaData(TEXT("ShortHelp")));
+
+		// The description sits under the name, where it has the width to wrap, and the value keeps a
+		// fixed width so the rows line up whatever the panel size.
 		Row.CustomWidget(bShowChildren)
 			.NameContent()
 			[
-				NameWidget.ToSharedRef()
-			]
-			.ValueContent()
-			.MinDesiredWidth(ValueWidth + 260.f)
-			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 				[
-					SNew(SBox)
-					.WidthOverride(ValueWidth)
-					.IsEnabled_Lambda(IsEnabled)
-					[
-						ValueWidget.ToSharedRef()
-					]
+					NameWidget.ToSharedRef()
 				]
-				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(16.f, 2.f, 4.f, 2.f)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 1.f, 8.f, 5.f)
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(Property->GetMetaData(TEXT("ShortHelp"))))
+					.Visibility(Help.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible)
+					.Text(Help)
 					.ToolTipText(Property->GetToolTipText())
 					.ColorAndOpacity(FSlateColor::UseSubduedForeground())
 					.Font(IDetailLayoutBuilder::GetDetailFont())
 					.AutoWrapText(true)
+				]
+			]
+			.ValueContent()
+			.MinDesiredWidth(ValueMinWidth)
+			.MaxDesiredWidth(ValueWidth)
+			.VAlign(VAlign_Center)
+			[
+				SNew(SBox)
+				.IsEnabled_Lambda(IsEnabled)
+				[
+					ValueWidget.ToSharedRef()
 				]
 			];
 	}

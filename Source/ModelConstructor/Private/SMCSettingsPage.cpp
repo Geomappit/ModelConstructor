@@ -2,6 +2,7 @@
 
 #include "SMCSettingsPage.h"
 #include "MCModels.h"
+#include "MCSchedule.h"
 #include "MCSettingsLayout.h"
 #include "SMCDialogs.h"
 #include "SMCFields.h"
@@ -14,7 +15,9 @@
 #include "Modules/ModuleManager.h"
 #include "PropertyEditorModule.h"
 #include "Styling/AppStyle.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/StyleColors.h"
+#include "Widgets/Images/SImage.h"
 #include "UObject/Package.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
@@ -34,6 +37,12 @@ namespace
 	{
 		return *GetMutableDefault<UMCSettings>();
 	}
+
+	/** General is not a template, so it gets its own colour wherever it is named. */
+	FLinearColor GeneralColor()
+	{
+		return FLinearColor(0.02f, 0.16f, 0.36f);
+	}
 }
 
 void SMCSettingsPage::Construct(const FArguments& InArgs)
@@ -47,7 +56,8 @@ void SMCSettingsPage::Construct(const FArguments& InArgs)
 	Args.bAllowSearch = true;
 	Args.bHideSelectionTip = true;
 	Args.NameAreaSettings = FDetailsViewArgs::HideNameArea;
-	Args.ColumnWidth = 0.3f;
+	// The share of the row the value column takes. The name column holds the descriptions, so it gets the rest.
+	Args.ColumnWidth = 0.36f;
 	DetailsView = PropertyEditor.CreateDetailView(Args);
 	DetailsView->RegisterInstancedCustomPropertyLayout(UMCSettings::StaticClass(), FOnGetDetailCustomizationInstance::CreateLambda([this]()
 	{
@@ -100,7 +110,7 @@ TSharedRef<SWidget> SMCSettingsPage::BuildList()
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
 		[
-			MCFields::Section(LOCTEXT("TemplatesHeading", "Templates"))
+			MCFields::Section(LOCTEXT("TemplatesHeading", "General and templates"))
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
 		[
@@ -144,9 +154,21 @@ TSharedRef<SWidget> SMCSettingsPage::BuildEditor()
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
 				SNew(STextBlock).Text(this, &SMCSettingsPage::GetTitleText).Font(MCFields::HeadingFont())
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).HAlign(HAlign_Left).Padding(10.f, 2.f, 0.f, 0.f)
+			[
+				MCFields::Pill(
+					TAttribute<FText>::CreateLambda([this]()
+					{
+						return IsGeneral() ? LOCTEXT("KindGeneral", "Every import") : IsBuiltIn() ? LOCTEXT("KindBuiltIn", "Built-in template") : LOCTEXT("KindProject", "Project template");
+					}),
+					TAttribute<FSlateColor>::CreateLambda([this]()
+					{
+						return FSlateColor(IsGeneral() ? GeneralColor() : FLinearColor(0.08f, 0.08f, 0.08f));
+					}))
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 			[
@@ -346,35 +368,59 @@ TSharedRef<SWidget> SMCSettingsPage::MakeMoreMenu()
 
 TSharedRef<ITableRow> SMCSettingsPage::OnGenerateRow(FItemPtr Item, const TSharedRef<STableViewBase>& OwnerTable)
 {
-	FText KindText;
 	if (Item->bGeneral)
 	{
-		KindText = LOCTEXT("GeneralTag", "every import");
+		// A tinted card, so General reads as the settings behind every import and not as one more template.
+		static const FSlateRoundedBoxBrush Card(FLinearColor::White, 4.f);
+		return SNew(STableRow<FItemPtr>, OwnerTable)
+			.Padding(FMargin(2.f, 2.f, 2.f, 10.f))
+			.ToolTipText(LOCTEXT("GeneralTip", "Folder, level and run options used for every import. Saved for you in this project."))
+			[
+				SNew(SBorder)
+				.BorderImage(&Card)
+				.BorderBackgroundColor(GeneralColor())
+				.Padding(FMargin(8.f, 7.f))
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+					[
+						SNew(SImage).Image(FAppStyle::GetBrush("Icons.Settings")).ColorAndOpacity(FLinearColor::White)
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Text(LOCTEXT("GeneralName", "General")).Font(MCFields::SectionFont()).ColorAndOpacity(FLinearColor::White)
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Text(LOCTEXT("GeneralTag", "Used for every import")).ColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.7f))
+						]
+					]
+				]
+			];
 	}
-	else
-	{
-		KindText = Item->Template.bBuiltIn ? LOCTEXT("BuiltInTag", "built-in") : LOCTEXT("ProjectTag", "project");
-	}
-	const FText Name = Item->bGeneral ? LOCTEXT("GeneralName", "General") : FText::FromString(Item->Template.Name);
-	const FString TemplateName = Item->bGeneral ? FString() : Item->Template.Name;
+
+	const FText KindText = Item->Template.bBuiltIn ? LOCTEXT("BuiltInTag", "built-in") : LOCTEXT("ProjectTag", "project");
+	const FText Name = FText::FromString(Item->Template.Name);
+	const FString TemplateName = Item->Template.Name;
 
 	return SNew(STableRow<FItemPtr>, OwnerTable)
 		.Padding(FMargin(6.f, 4.f))
-		.ToolTipText(Item->bGeneral ? LOCTEXT("GeneralTip", "Folder, level and run options used for every import. Saved for you in this project.") : FText::FromString(Item->Template.Description))
+		.ToolTipText(FText::FromString(Item->Template.Description))
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 			[
-				SNew(STextBlock)
-				.Text(Name)
-				.Font(Item->bGeneral ? MCFields::SectionFont() : FAppStyle::GetFontStyle("NormalFont"))
+				SNew(STextBlock).Text(Name)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 0.f, 0.f)
 			[
 				SNew(STextBlock)
 				.Visibility_Lambda([TemplateName]()
 				{
-					return !TemplateName.IsEmpty() && ImportPageSettings().TemplateName.Equals(TemplateName, ESearchCase::IgnoreCase) ? EVisibility::Visible : EVisibility::Collapsed;
+					return ImportPageSettings().TemplateName.Equals(TemplateName, ESearchCase::IgnoreCase) ? EVisibility::Visible : EVisibility::Collapsed;
 				})
 				.Text(LOCTEXT("InUseTag", "on Import page"))
 				.ColorAndOpacity(FStyleColors::AccentBlue)
@@ -507,6 +553,7 @@ void SMCSettingsPage::Load(const FItemPtr& Item)
 	}
 	SavedState = State();
 	bDirty = false;
+	ScheduleInfo = !Item->bGeneral && Working->bScheduleAnimationSupport ? FText::FromString(MCSchedule::FindPlugin(*Working).Describe()) : FText::GetEmpty();
 	DetailsView->ForceRefresh();
 }
 
@@ -545,6 +592,14 @@ FText SMCSettingsPage::GetTitleText() const
 	return Current->bGeneral ? LOCTEXT("GeneralTitle", "General") : FText::FromString(Current->Template.Name);
 }
 
+namespace
+{
+	FText WithLineBreak(const FText& Text)
+	{
+		return Text.IsEmpty() ? Text : FText::FromString(FString(TEXT("\n")) + Text.ToString());
+	}
+}
+
 FText SMCSettingsPage::GetInfoText() const
 {
 	if (IsGeneral())
@@ -554,11 +609,11 @@ FText SMCSettingsPage::GetInfoText() const
 	if (IsBuiltIn())
 	{
 		const FString& Description = Current->Template.Description;
-		return FText::Format(LOCTEXT("BuiltInInfo", "{0} Built-in templates can't be changed."), FText::FromString(Description));
+		return FText::Format(LOCTEXT("BuiltInInfo", "{0} Built-in templates can't be changed.{1}"), FText::FromString(Description), WithLineBreak(ScheduleInfo));
 	}
 	if (IsProject())
 	{
-		return FText::Format(LOCTEXT("ProjectInfo", "Project template, saved in {0}"), FText::FromString(FPaths::ConvertRelativePathToFull(Current->Template.File)));
+		return FText::Format(LOCTEXT("ProjectInfo", "Project template, saved in {0}{1}"), FText::FromString(FPaths::ConvertRelativePathToFull(Current->Template.File)), WithLineBreak(ScheduleInfo));
 	}
 	return FText::GetEmpty();
 }

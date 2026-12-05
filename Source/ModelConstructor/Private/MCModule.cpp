@@ -23,7 +23,7 @@ DEFINE_LOG_CATEGORY(LogModelConstructor);
 UMCSettings::UMCSettings()
 {
 	DestinationFolder.Path = TEXT("/Game/Models");
-	ScheduleActorTags = { TEXT("ScheduleAnimatedCluster"), TEXT("ScheduleAnimatedUnclustered") };
+	ScheduleActorTags = { TEXT("ScheduleAnimatedCluster"), TEXT("ScheduleAnimatedUnclustered"), TEXT("ScheduleAnimatedInstanced") };
 	// Saved config is loaded after the constructor, so this is the one place the declared defaults can be read.
 	if (HasAnyFlags(RF_ClassDefaultObject))
 	{
@@ -84,6 +84,15 @@ bool UMCSettings::UpgradeConfig()
 		if (ComplexCollisionTriangleLimit == 1000000) { ComplexCollisionTriangleLimit = 1500000; }
 		if (NavigationTriangleLimit == 100000) { NavigationTriangleLimit = 150000; }
 		if (MeshBatchSize == 32) { MeshBatchSize = 128; }
+	}
+	if (ConfigVersion < 6)
+	{
+		// Saved tag lists predate the tag for instanced actors. A list the user emptied stays empty.
+		const FName InstancedTag(TEXT("ScheduleAnimatedInstanced"));
+		if (ScheduleActorTags.Num() > 0 && !ScheduleActorTags.Contains(InstancedTag))
+		{
+			ScheduleActorTags.Add(InstancedTag);
+		}
 	}
 	// Built-in templates were renamed; keep the Import page on the same one.
 	TemplateName = MCTemplates::CurrentName(TemplateName);

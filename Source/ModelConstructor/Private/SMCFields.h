@@ -43,6 +43,12 @@ namespace MCFields
 	TSharedRef<SWidget> IconButton(FName Icon, const FText& Label, const FText& ToolTip, TFunction<void()> OnClick,
 		TAttribute<bool> IsEnabled = true, bool bPrimary = false, float Width = 0.f);
 
+	/** A steady colour for a category name, so the same category always gets the same hue. Grey for an empty name. */
+	FLinearColor CategoryColor(const FString& Category);
+
+	/** Text on a rounded, tinted background. */
+	TSharedRef<SWidget> Pill(TAttribute<FText> Text, TAttribute<FSlateColor> Background);
+
 	/** A row with a label, a text box and a browse button. */
 	TSharedRef<SWidget> PathRow(const FText& Label, TAttribute<FText> Value, TFunction<void(const FString&)> OnCommitted, TFunction<void()> OnBrowse, TAttribute<bool> IsEnabled = true);
 }

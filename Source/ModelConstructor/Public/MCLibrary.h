@@ -67,6 +67,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Model Constructor")
 	static bool SetModelDisplayName(const FString& ScenePath, const FString& Name, FString& OutError);
 
+	/** Sets the category a model is grouped under in the model list. Changes a label on the scene asset only. An empty name clears it. */
+	UFUNCTION(BlueprintCallable, Category = "Model Constructor")
+	static bool SetModelCategory(const FString& ScenePath, const FString& Category, FString& OutError);
+
+	/**
+	 * Reads the open level and reports how much of the model could be instanced and how its translucent geometry
+	 * is laid out. The model's level must be open. Changes nothing in the model; bWriteReport saves the text under Saved/ModelConstructor/Reports.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Model Constructor")
+	static FMCAssessment AssessModel(const FString& ScenePath, bool bWriteReport = false);
+
 	/** Lists what removing a model would delete, or why it cannot. Changes nothing. */
 	UFUNCTION(BlueprintCallable, Category = "Model Constructor")
 	static FMCRemovalPlan PlanRemoveModel(const FString& ScenePath);

@@ -81,7 +81,7 @@ void SMCTool::ShowPage(int32 Page)
 	// Templates and models can change on disk or through scripts, so each page reads them when shown.
 	if (Page == PageManager)
 	{
-		ManagerPage->RefreshIfStale();
+		ManagerPage->Refresh();
 		ManagerPage->RefreshTemplates();
 	}
 	else if (Page == PageImport)
