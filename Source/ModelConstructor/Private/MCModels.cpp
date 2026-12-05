@@ -30,7 +30,7 @@ namespace
 	/** Tags small enough for the asset registry. The manifest and the settings record stay out of it. */
 	const TCHAR* RegistryTags[] = {
 		Tags::ImportId, Tags::DisplayName, Tags::Folder, Tags::Level, Tags::CreatedLevel,
-		Tags::ImportedAt, Tags::SourceFile, Tags::HasSettings, Tags::Template };
+		Tags::ImportedAt, Tags::SourceFile, Tags::HasSettings, Tags::Template, Tags::Category };
 
 	UEditorAssetSubsystem* AssetSubsystem()
 	{
@@ -100,6 +100,7 @@ namespace
 			Entry.DisplayName = FPaths::GetCleanFilename(Entry.Folder);
 		}
 		Entry.SourceFile = Get(Tags::SourceFile);
+		Entry.Category = Get(Tags::Category).TrimStartAndEnd();
 		Entry.LevelPath = Get(Tags::Level);
 		Entry.bCreatedLevel = Get(Tags::CreatedLevel) == TEXT("true");
 		Entry.bHasSettings = Get(Tags::HasSettings) == TEXT("true");
@@ -442,33 +443,46 @@ TArray<FMCSceneEntry> FindScenes(bool bIncludePlugins)
 	return Entries;
 }
 
+namespace
+{
+	bool SetLabelTag(const FString& ScenePath, const TCHAR* Tag, const FString& Value, const TCHAR* SaveError, FString& OutError)
+	{
+		UEditorAssetSubsystem* Subsystem = AssetSubsystem();
+		UObject* Scene = FSoftObjectPath(ScenePath).TryLoad();
+		if (!Subsystem || !Cast<UDatasmithScene>(Scene))
+		{
+			OutError = FString::Printf(TEXT("Scene not found: %s"), *ScenePath);
+			return false;
+		}
+
+		const FString Trimmed = Value.TrimStartAndEnd();
+		if (Trimmed.IsEmpty())
+		{
+			Subsystem->RemoveMetadataTag(Scene, Tag);
+		}
+		else
+		{
+			Subsystem->SetMetadataTag(Scene, Tag, Trimmed);
+		}
+		Scene->MarkPackageDirty();
+
+		if (!Subsystem->SaveLoadedAsset(Scene, /*bOnlyIfIsDirty*/ false))
+		{
+			OutError = SaveError;
+			return false;
+		}
+		return true;
+	}
+}
+
+bool SetCategory(const FString& ScenePath, const FString& Category, FString& OutError)
+{
+	return SetLabelTag(ScenePath, Tags::Category, Category, TEXT("The category was set but the scene asset could not be saved."), OutError);
+}
+
 bool SetDisplayName(const FString& ScenePath, const FString& Name, FString& OutError)
 {
-	UEditorAssetSubsystem* Subsystem = AssetSubsystem();
-	UObject* Scene = FSoftObjectPath(ScenePath).TryLoad();
-	if (!Subsystem || !Cast<UDatasmithScene>(Scene))
-	{
-		OutError = FString::Printf(TEXT("Scene not found: %s"), *ScenePath);
-		return false;
-	}
-
-	const FString Trimmed = Name.TrimStartAndEnd();
-	if (Trimmed.IsEmpty())
-	{
-		Subsystem->RemoveMetadataTag(Scene, Tags::DisplayName);
-	}
-	else
-	{
-		Subsystem->SetMetadataTag(Scene, Tags::DisplayName, Trimmed);
-	}
-	Scene->MarkPackageDirty();
-
-	if (!Subsystem->SaveLoadedAsset(Scene, /*bOnlyIfIsDirty*/ false))
-	{
-		OutError = TEXT("The name was set but the scene asset could not be saved.");
-		return false;
-	}
-	return true;
+	return SetLabelTag(ScenePath, Tags::DisplayName, Name, TEXT("The name was set but the scene asset could not be saved."), OutError);
 }
 
 int32 WriteManifest(UObject* Scene, const FString& Folder)

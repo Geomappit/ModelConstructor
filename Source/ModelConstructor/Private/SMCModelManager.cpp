@@ -24,13 +24,11 @@
 
 #define LOCTEXT_NAMESPACE "ModelConstructor"
 
+using MCModelList::SourceChanged;
+using MCModelList::SourceMissing;
+
 namespace
 {
-	const FName ColName(TEXT("Name"));
-	const FName ColFolder(TEXT("Folder"));
-	const FName ColRoot(TEXT("Root"));
-	const FName ColId(TEXT("Id"));
-
 	constexpr float ActionWidth = 240.f;
 	constexpr float LevelsHeight = 96.f;
 
@@ -38,63 +36,6 @@ namespace
 	{
 		return Time.GetTicks() > 0 ? Time.ToString(TEXT("%Y-%m-%d %H:%M UTC")) : FString(TEXT("unknown"));
 	}
-
-	bool SourceChanged(const FMCSceneEntry& Entry)
-	{
-		return Entry.bTimeIsImport && Entry.SourceModified.GetTicks() > 0 && Entry.SourceModified > Entry.Time;
-	}
-
-	bool SourceMissing(const FMCSceneEntry& Entry)
-	{
-		return !Entry.SourceFile.IsEmpty() && Entry.SourceModified.GetTicks() == 0;
-	}
-
-	class SMCSceneRow : public SMultiColumnTableRow<TSharedPtr<FMCSceneEntry>>
-	{
-	public:
-		SLATE_BEGIN_ARGS(SMCSceneRow) {}
-		SLATE_END_ARGS()
-
-		void Construct(const FArguments& InArgs, const TSharedRef<STableViewBase>& OwnerTable, TSharedPtr<FMCSceneEntry> InItem)
-		{
-			Item = InItem;
-			SMultiColumnTableRow<TSharedPtr<FMCSceneEntry>>::Construct(FSuperRowType::FArguments().Padding(FMargin(0.f, 2.f)), OwnerTable);
-		}
-
-		virtual TSharedRef<SWidget> GenerateWidgetForColumn(const FName& Column) override
-		{
-			FString Text;
-			FSlateColor Color = FSlateColor::UseSubduedForeground();
-			if (Column == ColName)
-			{
-				Text = Item->DisplayName;
-				Color = FSlateColor::UseForeground();
-			}
-			else if (Column == ColFolder)
-			{
-				Text = Item->Folder;
-			}
-			else if (Column == ColRoot)
-			{
-				Text = Item->Root;
-			}
-			else if (Column == ColId)
-			{
-				Text = Item->ImportId;
-			}
-			return SNew(SBox)
-				.Padding(FMargin(4.f, 1.f))
-				[
-					SNew(STextBlock)
-					.Text(FText::FromString(Text))
-					.ColorAndOpacity(Color)
-					.ToolTipText(FText::FromString(Text))
-				];
-		}
-
-	private:
-		TSharedPtr<FMCSceneEntry> Item;
-	};
 }
 
 void SMCModelManager::Construct(const FArguments& InArgs)
@@ -181,84 +122,6 @@ TSharedRef<SWidget> SMCModelManager::BuildActions()
 		FMargin(12.f, 8.f));
 }
 
-TSharedRef<SWidget> SMCModelManager::BuildModelList()
-{
-	return MCFields::Panel(
-		SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-			[
-				MCFields::Section(LOCTEXT("ModelsHeading", "Models"))
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[
-				SNew(STextBlock)
-				.Text(this, &SMCModelManager::GetCountText)
-				.ColorAndOpacity(FSlateColor::UseSubduedForeground())
-			]
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
-		[
-			SNew(SSearchBox)
-			.HintText(LOCTEXT("SearchHint", "Search by name, folder or id"))
-			.OnTextChanged_Lambda([this](const FText& Text)
-			{
-				FilterText = Text.ToString();
-				ApplyFilter();
-			})
-		]
-		+ SVerticalBox::Slot().FillHeight(1.f)
-		[
-			SAssignNew(List, SListView<FEntry>)
-			.ListItemsSource(&FilteredItems)
-			.SelectionMode(ESelectionMode::Single)
-			.OnGenerateRow_Lambda([](FEntry Item, const TSharedRef<STableViewBase>& OwnerTable) -> TSharedRef<ITableRow>
-			{
-				return SNew(SMCSceneRow, OwnerTable, Item);
-			})
-			.OnSelectionChanged(this, &SMCModelManager::OnSelectionChanged)
-			.HeaderRow
-			(
-				SNew(SHeaderRow)
-				+ SHeaderRow::Column(ColName).DefaultLabel(LOCTEXT("ColName", "Name")).FillWidth(0.34f)
-				+ SHeaderRow::Column(ColFolder).DefaultLabel(LOCTEXT("ColFolder", "Folder")).FillWidth(0.42f)
-				+ SHeaderRow::Column(ColRoot).DefaultLabel(LOCTEXT("ColRoot", "Root")).FillWidth(0.12f)
-				+ SHeaderRow::Column(ColId).DefaultLabel(LOCTEXT("ColId", "Id")).FillWidth(0.12f)
-			)
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-			[
-				SNew(SCheckBox)
-				.ToolTipText(LOCTEXT("IncludePluginsTip", "Also list scenes in project and marketplace content plugins. Engine plugins are never listed."))
-				.IsChecked_Lambda([this]() { return bIncludePlugins ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
-				.OnCheckStateChanged_Lambda([this](ECheckBoxState State)
-				{
-					bIncludePlugins = State == ECheckBoxState::Checked;
-					Refresh();
-				})
-				[
-					SNew(STextBlock).Text(LOCTEXT("IncludePlugins", "Include plugins"))
-				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[
-				SNew(SButton)
-				.Text(LOCTEXT("Refresh", "Refresh"))
-				.OnClicked_Lambda([this]()
-				{
-					Refresh();
-					return FReply::Handled();
-				})
-			]
-		],
-		FMargin(8.f));
-}
-
 TSharedRef<SWidget> SMCModelManager::BuildDetails()
 {
 	auto HasSelection = [this]() { return Selected().IsValid() ? EVisibility::Visible : EVisibility::Collapsed; };
@@ -276,13 +139,28 @@ TSharedRef<SWidget> SMCModelManager::BuildDetails()
 			.ColorAndOpacity(FSlateColor::UseSubduedForeground())
 			.Text_Lambda([this]() { const FEntry Item = Selected(); return Item.IsValid() ? FText::FromString(Item->Folder) : FText::GetEmpty(); })
 		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 		[
-			SNew(STextBlock)
-			.AutoWrapText(true)
-			.ColorAndOpacity(MCDialogs::WarningColor())
-			.Text(this, &SMCModelManager::GetStatusText)
+			BuildCategoryRow()
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(SHorizontalBox)
 			.Visibility_Lambda([this]() { return GetStatusText().IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible; })
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top).Padding(0.f, 1.f, 6.f, 0.f)
+			[
+				SNew(SImage)
+				.Image(FAppStyle::GetBrush("Icons.Warning"))
+				.DesiredSizeOverride(FVector2D(14.f, 14.f))
+				.ColorAndOpacity(MCDialogs::WarningColor())
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			[
+				SNew(STextBlock)
+				.AutoWrapText(true)
+				.ColorAndOpacity(MCDialogs::WarningColor())
+				.Text(this, &SMCModelManager::GetStatusText)
+			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 		[
@@ -373,6 +251,13 @@ TSharedRef<SWidget> SMCModelManager::BuildButtonRow()
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
 		[
 			SNew(SButton)
+			.Text(LOCTEXT("AssessButton", "Assess instancing..."))
+			.ToolTipText(LOCTEXT("AssessTip", "Count how many actors share a mesh and could be instanced, and how the model's translucent geometry is laid out. Reads the model's level and changes nothing."))
+			.OnClicked_Lambda([this]() { OnAssess(); return FReply::Handled(); })
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
+		[
+			SNew(SButton)
 			.Text(LOCTEXT("RemoveButton", "Remove..."))
 			.ToolTipText(LOCTEXT("RemoveTip", "Delete this model's folder and the assets its import created. Shows what will be deleted first. Only for models imported with this tool."))
 			.IsEnabled_Lambda([this]() { return CanRemove(); })
@@ -437,6 +322,10 @@ TSharedRef<SWidget> SMCModelManager::BuildDetailRows()
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			MCFields::ValueRow(LOCTEXT("InfoId", "Import id"), Value([](const FMCSceneEntry& E) { return E.ImportId; }))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MCFields::ValueRow(LOCTEXT("InfoInstancing", "Instancing"), Value([this](const FMCSceneEntry& E) { return Verdicts.FindRef(E.ScenePath); }))
 		];
 
 	const TSharedRef<SWidget> SourceRows = SNew(SVerticalBox)
@@ -533,111 +422,6 @@ TSharedRef<SWidget> SMCModelManager::BuildLevels()
 		FMargin(10.f, 8.f));
 }
 
-void SMCModelManager::Refresh()
-{
-	bStale = false;
-	const FEntry Previous = Selected();
-	const FString PreviousPath = Previous.IsValid() ? Previous->ScenePath : FString();
-
-	AllItems.Reset();
-	for (const FMCSceneEntry& Entry : UMCLibrary::FindScenes(bIncludePlugins))
-	{
-		AllItems.Add(MakeShared<FMCSceneEntry>(Entry));
-	}
-	AllItems.Sort([](const FEntry& A, const FEntry& B) { return A->DisplayName < B->DisplayName; });
-	ApplyFilter();
-	SelectScene(PreviousPath);
-}
-
-void SMCModelManager::RefreshIfStale()
-{
-	if (bStale)
-	{
-		Refresh();
-	}
-}
-
-void SMCModelManager::RefreshTemplates()
-{
-	if (ReimportPanel.IsValid())
-	{
-		ReimportPanel->RefreshTemplates();
-	}
-}
-
-void SMCModelManager::SelectScene(const FString& ScenePath)
-{
-	const FEntry* Match = ScenePath.IsEmpty() ? nullptr
-		: FilteredItems.FindByPredicate([&ScenePath](const FEntry& Item) { return Item->ScenePath == ScenePath; });
-	if (Match)
-	{
-		List->SetSelection(*Match);
-	}
-	else
-	{
-		List->ClearSelection();
-		OnSelectionChanged(nullptr, ESelectInfo::Direct);
-	}
-}
-
-void SMCModelManager::ApplyFilter()
-{
-	const FString Needle = FilterText.TrimStartAndEnd();
-	FilteredItems.Reset();
-	for (const FEntry& Item : AllItems)
-	{
-		if (Needle.IsEmpty() || Item->DisplayName.Contains(Needle) || Item->Folder.Contains(Needle)
-			|| Item->AssetName.Contains(Needle) || Item->ImportId.Contains(Needle))
-		{
-			FilteredItems.Add(Item);
-		}
-	}
-	if (List.IsValid())
-	{
-		List->RequestListRefresh();
-	}
-}
-
-void SMCModelManager::OnSelectionChanged(FEntry Item, ESelectInfo::Type SelectInfo)
-{
-	LevelItems.Reset();
-	if (Item.IsValid())
-	{
-		for (const FString& Level : Item->Levels)
-		{
-			LevelItems.Add(MakeShared<FString>(Level));
-		}
-	}
-	if (LevelList.IsValid())
-	{
-		LevelList->RequestListRefresh();
-	}
-	// The section only follows the selection while open, because loading the settings record reads the scene asset.
-	if (bReimportOpen && ReimportPanel.IsValid())
-	{
-		ReimportPanel->SetModel(Item);
-	}
-}
-
-SMCModelManager::FEntry SMCModelManager::Selected() const
-{
-	if (!List.IsValid())
-	{
-		return nullptr;
-	}
-	const TArray<FEntry> Items = List->GetSelectedItems();
-	return Items.Num() > 0 ? Items[0] : nullptr;
-}
-
-FText SMCModelManager::GetCountText() const
-{
-	if (FilteredItems.Num() == AllItems.Num())
-	{
-		return FText::Format(LOCTEXT("CountAll", "{0} scenes"), FText::AsNumber(AllItems.Num()));
-	}
-	return FText::Format(LOCTEXT("CountFiltered", "{0} of {1} scenes"), FText::AsNumber(FilteredItems.Num()), FText::AsNumber(AllItems.Num()));
-}
-
 FText SMCModelManager::GetStatusText() const
 {
 	const FEntry Item = Selected();
@@ -660,7 +444,7 @@ FText SMCModelManager::GetStatusText() const
 	}
 	else if (SourceChanged(*Item))
 	{
-		Lines.Add(LOCTEXT("StatusSourceChanged", "The source file has changed since this import."));
+		Lines.Add(LOCTEXT("StatusSourceChanged", "The source file is newer than this import. Re-import to update the model."));
 	}
 	return FText::Join(FText::FromString(TEXT("\n")), Lines);
 }

@@ -1,6 +1,8 @@
 // Copyright 2026 GeoMappit. Licensed under the Apache License, Version 2.0. See LICENSE in the plugin root.
 
 #include "SMCFields.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Misc/Crc.h"
 #include "Styling/AppStyle.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
@@ -133,6 +135,33 @@ TSharedRef<SWidget> MCFields::IconButton(FName Icon, const FText& LabelText, con
 					SNew(STextBlock).Text(LabelText)
 				]
 			]
+		];
+}
+
+FLinearColor MCFields::CategoryColor(const FString& Category)
+{
+	if (Category.IsEmpty())
+	{
+		return FLinearColor(0.08f, 0.08f, 0.08f);
+	}
+	// The golden angle spreads neighbouring hash values far apart on the colour wheel.
+	const float Hue = FMath::Fmod(static_cast<float>(FCrc::StrCrc32(*Category.ToLower()) % 360u) * 137.508f, 360.f);
+	return FLinearColor(Hue, 0.62f, 0.42f).HSVToLinearRGB();
+}
+
+TSharedRef<SWidget> MCFields::Pill(TAttribute<FText> Text, TAttribute<FSlateColor> Background)
+{
+	static const FSlateRoundedBoxBrush Brush(FLinearColor::White, 9.f);
+	return SNew(SBorder)
+		.BorderImage(&Brush)
+		.BorderBackgroundColor(Background)
+		.Padding(FMargin(9.f, 1.f, 9.f, 2.f))
+		.VAlign(VAlign_Center)
+		[
+			SNew(STextBlock)
+			.Text(Text)
+			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 8))
+			.ColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.95f))
 		];
 }
 

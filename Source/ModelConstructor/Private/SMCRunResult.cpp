@@ -192,7 +192,7 @@ void SMCRunResult::Construct(const FArguments& InArgs)
 			SAssignNew(WarningsBox, SMultiLineEditableTextBox)
 			.IsReadOnly(true)
 			.AutoWrapText(true)
-			.HintText(LOCTEXT("WarningsHint", "Warnings from the last run appear here."))
+			.HintText(LOCTEXT("WarningsHint", "Warnings and notes from the last run appear here."))
 		];
 
 	if (InArgs._ResultsHeight > 0.f)
@@ -234,7 +234,17 @@ void SMCRunResult::ShowResult(const FMCImportResult& Result)
 	}
 	if (WarningsBox.IsValid())
 	{
-		WarningsBox->SetText(FText::FromString(FString::Join(Result.Warnings, LINE_TERMINATOR)));
+		// Warnings first, because they may need action; notes are information only.
+		TArray<FString> Lines = Result.Warnings;
+		if (Result.Notes.Num() > 0)
+		{
+			if (Lines.Num() > 0)
+			{
+				Lines.Add(FString());
+			}
+			Lines.Append(Result.Notes);
+		}
+		WarningsBox->SetText(FText::FromString(FString::Join(Lines, LINE_TERMINATOR)));
 	}
 }
 

@@ -55,12 +55,12 @@ namespace
 				S.bScheduleAnimationSupport = false;
 			} },
 		{ TEXT("Twin Sync Model"), TEXT("Schedule Model"),
-			TEXT("Models from Twin Sync Studio that play a construction schedule. Translucent materials become masked with a dither and schedule materials keep animating. One box of collision per mesh."),
+			TEXT("Models from Twin Sync Studio that play a construction schedule. Schedule materials keep animating, with the function's Opacity and Opacity Mask outputs connected, so the function supplies the dither. One box of collision per mesh."),
 			[](UMCSettings& S)
 			{
 				S.CollisionMode = EMCCollisionMode::SimpleBox;
 				S.bAllowCpuAccess = false;
-				S.bConvertTranslucentToMaskedWithDither = true;
+				S.bConvertTranslucentToMaskedWithDither = false;
 				S.bScheduleAnimationSupport = true;
 			} },
 		{ TEXT("Twin Sync Model with Collision"), TEXT("Schedule Model with Collision"),
@@ -69,7 +69,7 @@ namespace
 			{
 				S.CollisionMode = EMCCollisionMode::Complex;
 				S.bAllowCpuAccess = true;
-				S.bConvertTranslucentToMaskedWithDither = true;
+				S.bConvertTranslucentToMaskedWithDither = false;
 				S.bScheduleAnimationSupport = true;
 			} },
 	};
@@ -333,7 +333,11 @@ FString Summarise(const FTemplate& Template)
 	Parts.Add(S->bConvertTranslucentToMaskedWithDither ? TEXT("translucent materials dithered") : TEXT("translucent materials kept"));
 	if (S->bScheduleAnimationSupport)
 	{
-		Parts.Add(TEXT("schedule materials kept animating"));
+		Parts.Add(S->bConnectScheduleOpacityOutputs ? TEXT("schedule materials kept animating with the function's opacity outputs connected") : TEXT("schedule materials kept animating"));
+	}
+	if (S->bAssessInstancing)
+	{
+		Parts.Add(TEXT("instancing assessed in the report"));
 	}
 
 	FString Line = FString::Join(Parts, TEXT(", ")) + TEXT(".");

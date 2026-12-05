@@ -29,7 +29,7 @@ public:
 #endif
 
 	/** Raised when a default changes between versions. UpgradeConfig applies the new defaults once. */
-	static constexpr int32 CurrentConfigVersion = 5;
+	static constexpr int32 CurrentConfigVersion = 6;
 
 	/** The template chosen on the Import page, or empty. */
 	UPROPERTY(Config, BlueprintReadWrite, Category = "Model")
@@ -156,8 +156,8 @@ public:
 	bool bVirtualTextureStreaming = false;
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", meta = (DisplayName = "Convert Translucent To Masked With Dither",
-		ShortHelp = "Nanite can't draw translucent materials, so glass becomes dithered.",
-		ToolTip = "Nanite does not draw translucent materials. Converts them to masked and drives the opacity mask through a temporal dither."))
+		ShortHelp = "Optional. Turns glass into a dithered masked material that Nanite can draw.",
+		ToolTip = "Nanite does not draw translucent materials. On: translucent materials in the model folder become masked, with the opacity mask driven through a temporal dither. Off: they stay translucent and the report lists them. Leave it off when the schedule material function supplies its own dithered Opacity Mask output and the model's materials already choose their blend mode."))
 	bool bConvertTranslucentToMaskedWithDither = false;
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", meta = (DisplayName = "Schedule Animation Support",
@@ -165,25 +165,55 @@ public:
 		ToolTip = "Finds materials that call the schedule animation function and keeps them showing and hiding elements as the schedule plays. Only those materials are affected, so models without schedule animation import as normal. Turn off to treat every material the same way."))
 	bool bScheduleAnimationSupport = false;
 
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", meta = (DisplayName = "Connect Schedule Opacity Outputs", EditCondition = "bScheduleAnimationSupport",
+		ShortHelp = "Wire the function's Opacity and Opacity Mask outputs to the material.",
+		ToolTip = "When the schedule function has an Opacity Mask output, connect its Opacity output to the material's Opacity and its Opacity Mask output to the material's Opacity Mask, where those inputs are free. The material then works as a translucent material and as a masked, dithered one, and no separate dither node is added. Functions without an Opacity Mask output are left to the dither option above."))
+	bool bConnectScheduleOpacityOutputs = true;
+
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", AdvancedDisplay, meta = (EditCondition = "bScheduleAnimationSupport",
 		ShortHelp = "Text in the name of the schedule material function.",
-		ToolTip = "Materials that call a function with this text in its name take the dither opacity from that function's Opacity output."))
+		ToolTip = "Materials that call a function with this text in its name are treated as schedule materials. Their opacity comes from that function's outputs."))
 	FString ScheduleFunctionNameContains = TEXT("ScheduleAnimation");
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", AdvancedDisplay, meta = (EditCondition = "bScheduleAnimationSupport",
 		ShortHelp = "Class of the actor that plays the schedule. Checked in the report.",
-		ToolTip = "Class name of the actor that drives the schedule. When schedule materials are found, the report warns if the import did not bring this actor into the level."))
+		ToolTip = "Class name of the actor that drives the schedule. When schedule materials are found, the report warns if the import did not bring this actor into the level. The plugin that owns this class is named in the report with its version."))
 	FString ScheduleActorClassName = TEXT("ScheduleManager");
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", AdvancedDisplay, meta = (EditCondition = "bScheduleAnimationSupport",
 		ShortHelp = "Actor tags counted in the report.",
-		ToolTip = "Actor tags counted in the report."))
+		ToolTip = "Actor tags counted in the report. The instancing assessment reads them by name: a tag containing Instanced marks actors the export already instanced, and a tag containing Cluster, but not Unclustered, marks merged actors."))
 	TArray<FName> ScheduleActorTags;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", AdvancedDisplay, meta = (EditCondition = "bScheduleAnimationSupport",
+		ShortHelp = "Datasmith metadata key that marks an actor the schedule moves.",
+		ToolTip = "Actors with a value under this Datasmith metadata key are moved by the schedule, so the instancing assessment does not count them as candidates. Leave empty to skip the check."))
+	FString ScheduleTransformMetadataKey = TEXT("TransformAnimBatchId");
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", AdvancedDisplay, meta = (DisplayName = "Set Used With Nanite",
 		ShortHelp = "So packaged builds include the Nanite shaders.",
 		ToolTip = "Set the Nanite usage flag on every parent material so packaged builds have the shaders."))
 	bool bSetUsedWithNanite = true;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", AdvancedDisplay, meta = (DisplayName = "Set Used With Instanced Static Meshes",
+		ShortHelp = "So packaged builds draw instanced actors with the right material.",
+		ToolTip = "Set the instanced static mesh usage flag on parent materials in the model folder that an instanced component in the level uses. Without it a packaged build can show the default material on instanced actors. Parents outside the model folder are not edited and are listed in the report."))
+	bool bSetUsedWithInstancedMeshes = true;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Report", meta = (DisplayName = "Assess Instancing",
+		ShortHelp = "Report how many actors share a mesh and could be instanced.",
+		ToolTip = "Adds an instancing assessment to the report: how many mesh components share a mesh and material set, how many actors instancing would remove, and which translucent meshes are mixed with opaque parts. Read only. Nothing in the model is changed. The same assessment can be run for any model from Model Manager."))
+	bool bAssessInstancing = true;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Report", AdvancedDisplay, meta = (DisplayName = "Instancing Minimum Group Size", ClampMin = "2", UIMin = "2", UIMax = "64",
+		ShortHelp = "Fewer copies of a mesh than this are not worth instancing.",
+		ToolTip = "A group of identical mesh components counts as worth instancing only when it has at least this many members."))
+	int32 InstancingMinimumGroupSize = 4;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Report", AdvancedDisplay, meta = (DisplayName = "Instancing Worthwhile Percent", ClampMin = "1", ClampMax = "100", UIMin = "1", UIMax = "100",
+		ShortHelp = "Below this share of the model, the verdict is not worth doing.",
+		ToolTip = "The assessment says instancing is worth doing when at least this percentage of the model's mesh components fall in groups that could be instanced."))
+	int32 InstancingWorthwhilePercent = 20;
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Folder and level", meta = (
 		ShortHelp = "When the model folder already exists: add _2, _3, or stop.",

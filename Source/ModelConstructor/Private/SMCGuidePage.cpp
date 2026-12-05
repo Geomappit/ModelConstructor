@@ -331,12 +331,14 @@ void SMCGuidePage::AddManagerSection()
 	AddSection(LOCTEXT("GuideManager", "Model Manager"));
 	Content->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 	[
-		Para(LOCTEXT("ManagerIntroGuide", "Lists every Datasmith scene in the project. Select one to see its folder, level, source file and the template it was imported with. Orange notes say when the source file has changed or moved since the import. Tick Include plugins to list scenes in content plugins too. Drag the bar between the two sides to resize them."))
+		Para(LOCTEXT("ManagerIntroGuide", "Lists every Datasmith scene in the project, grouped by the category you give each model, and reads the list again each time the page opens. Select one to see its folder, level, source file and the template it was imported with. An orange icon in the list and a note in the details say when the source file is newer than the import or has moved. Tick Include models in plugins to list scenes in content plugins too. Drag the bar between the two sides to resize them."))
 	];
 	Content->AddSlot().AutoHeight()
 	[
 		Terms({
 			{ LOCTEXT("MgReimport", "Re-import"), LOCTEXT("MgReimportBody", "Opens the re-import section under the details. See Re-import below.") },
+			{ LOCTEXT("MgCategory", "Category"), LOCTEXT("MgCategoryBody", "A label of your own that groups the list. Pick one from the menu or type a new name. Each category gets its own colour. Click a category heading in the list to fold it.") },
+			{ LOCTEXT("MgAssess", "Assess instancing"), LOCTEXT("MgAssessBody", "Counts how many actors share a mesh and could be instanced, and how the model's translucent geometry is laid out. Opens the model's level if needed, changes nothing, and saves the text under Saved/ModelConstructor/Reports.") },
 			{ LOCTEXT("MgShow", "Show in Content Browser"), LOCTEXT("MgShowBody", "Opens the model folder.") },
 			{ LOCTEXT("MgRemove", "Remove"), LOCTEXT("MgRemoveBody", "Deletes the model. See Remove below.") },
 			{ LOCTEXT("MgCopy", "More: Copy scene path, Copy source path"), LOCTEXT("MgCopyBody", "Copies the scene asset path, or the path of the file the model came from.") },
@@ -377,14 +379,14 @@ void SMCGuidePage::AddSettingsPageSection()
 	AddSection(LOCTEXT("GuideSettingsPage", "Settings page and templates"));
 	Content->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 	[
-		Para(LOCTEXT("SettingsPageIntro", "A template holds the import, Nanite, collision, texture and material settings, and can also set the destination. The Settings page lists the templates on the left and shows the selected one on the right, with a short note beside each setting. Hover over a setting's name for more detail."))
+		Para(LOCTEXT("SettingsPageIntro", "A template holds the import, Nanite, collision, texture and material settings, and can also set the destination. The Settings page lists the templates on the left and shows the selected one on the right, with a short note under each setting. General sits above the templates on its own coloured card, because it is used for every import. Hover over a setting's name for more detail."))
 	];
 	Content->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 	[
 		Terms({
 			{ LOCTEXT("TplDatasmith", "Datasmith Model"), LOCTEXT("TplDatasmithBody", "Any Datasmith model. One collision box per mesh, translucent materials kept as they are, no schedule handling.") },
 			{ LOCTEXT("TplDatasmithCollision", "Datasmith Model with Collision"), LOCTEXT("TplDatasmithCollisionBody", "As Datasmith Model, but collision on the real surface instead of boxes, so traces and characters hit walls and floors. Builds slower and uses more memory.") },
-			{ LOCTEXT("TplSchedule", "Twin Sync Model"), LOCTEXT("TplScheduleBody", "Models from Twin Sync Studio that play a construction schedule. Translucent materials become masked with a dither so Nanite can draw them, and schedule materials keep showing and hiding elements. One collision box per mesh.") },
+			{ LOCTEXT("TplSchedule", "Twin Sync Model"), LOCTEXT("TplScheduleBody", "Models from Twin Sync Studio that play a construction schedule. Schedule materials keep showing and hiding elements, with the schedule function's Opacity and Opacity Mask outputs connected to the material, so the function supplies the dither and no dither node is added. One collision box per mesh.") },
 			{ LOCTEXT("TplScheduleCollision", "Twin Sync Model with Collision"), LOCTEXT("TplScheduleCollisionBody", "As Twin Sync Model, but collision on the real surface instead of boxes, and CPU access for runtime code that reads vertices. Uses more memory.") },
 			{ LOCTEXT("TplGeneral", "General"), LOCTEXT("TplGeneralBody", "Not a template. The folder, level, run and batch options used for every import, whichever template you choose. Saved for you only.") },
 		})

@@ -30,8 +30,8 @@ A template holds the settings that decide how a model is processed: import optio
 |---|---|---|---|---|
 | Datasmith Model | Simple Box: one box per mesh | Kept translucent | Not handled | Off |
 | Datasmith Model with Collision | Complex: traces hit the real surface | Kept translucent | Not handled | Off |
-| Twin Sync Model | Simple Box: one box per mesh | Masked with a dither | Keep animating | Off |
-| Twin Sync Model with Collision | Complex: traces hit the real surface | Masked with a dither | Keep animating | On |
+| Twin Sync Model | Simple Box: one box per mesh | Kept, the schedule function supplies the dither | Keep animating, opacity outputs connected | Off |
+| Twin Sync Model with Collision | Complex: traces hit the real surface | Kept, the schedule function supplies the dither | Keep animating, opacity outputs connected | On |
 
 The Twin Sync templates are for models from [Twin Sync Studio](https://graphl.tech/twin-sync-studio/) that play a construction schedule.
 
@@ -86,7 +86,7 @@ When the import finishes, the stage table shows what each stage did and the warn
 | Finish import builds | Waits for the import's builds, clears its undo history and frees memory. The detail says what it waited on, such as distance fields |
 | Meshes | One pass per mesh: collision, Nanite and build settings, then one rebuild in batches |
 | Texture | Caps texture size and sets virtual texture streaming, in batches |
-| Material | Converts translucent materials to masked with a dither, sets the Nanite flag and matches sampler types to the textures, in batches |
+| Material | Connects the schedule function's opacity outputs, optionally converts translucent materials to masked with a dither, sets the Nanite and instanced mesh flags and matches sampler types to the textures, in batches |
 | Finish pass builds | Waits for the last mesh, texture, distance field, mesh card and shader builds, and says how long each took |
 | Report | Counts assets and actors and adds warnings |
 | Save | Saves the model folder in batches, then the scene, then the level once |
@@ -111,11 +111,20 @@ If the editor closes during a run, the Import page shows which run and stage it 
 
 Schedule Animation Support only acts when a material calls the schedule animation function. Those materials keep showing and hiding elements as the schedule plays. When such materials are found, the report warns if the schedule actor did not come in, which usually means the schedule plugin is not enabled in the project.
 
+**Connect Schedule Opacity Outputs** acts when the schedule function has an Opacity Mask output. Its Opacity output is connected to the material's Opacity and its Opacity Mask output to the material's Opacity Mask, where those inputs are free. The material then works as a translucent material and as a masked, dithered one, and no separate dither node is added. A material whose Opacity Mask is already driven by something else is left alone and listed. The report names the schedule plugin, its version and whether its function has the output.
+
+With the dither option off, a material that is still translucent stays translucent and the report lists it. Nanite does not draw translucent materials, so set such a material to Masked, or turn the dither option on in a copy of the template.
+
+### Instancing assessment
+
+**Assess Instancing** adds a read-only assessment to the report, and **Assess instancing...** in Model Manager runs it for any model. It groups mesh components that share a mesh, materials, tags, shadow and collision settings, and reports how many could be instanced, how many actors that would leave, and a verdict against **Instancing Worthwhile Percent**. Components already instanced, merged into clusters by the export, moved by the schedule, or holding their own vertex colours are not candidates. It also counts meshes that mix opaque and translucent parts. Nothing in the model is changed: to act on it, export with instancing on.
+
 ### Textures and materials
 
 - **Max Texture Size** caps only textures whose source is larger. 0 turns the cap off.
 - **Virtual Texture Streaming** is off by default. It helps when a model has many large textures, such as 4K to 8K or UDIM sets, and does little for typical building models with a few textures at 2048 or less. A virtual texture needs a virtual sampler in every material that uses it, so the pass switches textures and the samplers in the model's own materials together. Textures that a material outside the model folder also uses are left as they are and listed. The project needs virtual textures turned on.
 - **Convert Translucent To Masked With Dither** only changes materials in the model folder. Material instances whose parent material is outside the folder, such as shared library materials, are listed in the report if they are still translucent.
+- **Set Used With Instanced Static Meshes** marks the model's materials that an instanced actor uses, so packaged builds draw them. Parent materials outside the folder are listed instead.
 - **Set Used With Nanite** marks the model's materials so packaged builds draw them on Nanite meshes. Parent materials outside the folder are not changed; the report lists any that are missing the flag.
 
 ### Import times
@@ -126,11 +135,15 @@ The engine keeps built data in its derived data cache. Importing a file it has s
 
 ## Model Manager
 
-Lists every Datasmith scene in the project. Tick **Include plugins** to also list scenes in project and marketplace content plugins. Select a scene to see its level, scene asset, template, source file and times. An orange note appears when the source file has changed or moved since the import.
+Lists every Datasmith scene in the project, with its name, the date it was last imported and its category. The list is read again each time the page opens. Tick **Include models in plugins** to also list scenes in project and marketplace content plugins. Select a scene to see its level, scene asset, template, source file and times.
+
+- **Category** is a label of your own, set in the details. Pick an existing one or type a new name. The list groups models under a heading per category, each with its own colour; click a heading to fold it.
+- **Source check:** each refresh compares the source file's date with the import. An orange icon in the list and a note in the details say when the source is newer, so the model should be re-imported, or when the file has moved.
 
 | Button | What it does |
 |---|---|
 | Re-import... | Opens the re-import section under the details |
+| Assess instancing... | Reports how much of the model could be instanced. Opens its level if needed and changes nothing |
 | Show in Content Browser | Opens the model folder |
 | Remove... | Deletes the model. See below |
 | More > Copy scene path, Copy source path | Copies the scene asset's object path, or the file it was imported from |

@@ -1,6 +1,7 @@
 // Copyright 2026 GeoMappit. Licensed under the Apache License, Version 2.0. See LICENSE in the plugin root.
 
 #include "MCLibrary.h"
+#include "MCAssess.h"
 #include "MCModels.h"
 #include "MCPasses.h"
 #include "MCRemove.h"
@@ -105,6 +106,7 @@ namespace
 		FString Fingerprint;
 		FString DisplayName;
 		FString ImportId;
+		FString Category;
 		FMCRemovalPlan Plan;
 	};
 
@@ -403,6 +405,10 @@ namespace
 				MCModels::SetTag(SceneAsset, Tags::Folder, Result.Folder);
 				MCModels::SetTag(SceneAsset, Tags::DisplayName, Job.DisplayName.IsEmpty() ? ModelDisplayName(S) : Job.DisplayName);
 				MCModels::SetTag(SceneAsset, Tags::SourceFile, Source);
+				if (!Job.Category.IsEmpty())
+				{
+					MCModels::SetTag(SceneAsset, Tags::Category, Job.Category);
+				}
 			}
 
 			Stage.Detail = Result.ScenePath;
@@ -562,11 +568,13 @@ FMCImportResult UMCLibrary::ReimportModel(const FString& ScenePath, const FStrin
 	FString DisplayName;
 	FString ImportId;
 	FString RecordedSource;
+	FString Category;
 	{
 		UObject* Scene = FSoftObjectPath(ScenePath).TryLoad();
 		DisplayName = MCModels::GetTag(Scene, Tags::DisplayName);
 		ImportId = MCModels::GetTag(Scene, Tags::ImportId);
 		RecordedSource = MCModels::GetTag(Scene, Tags::SourceFile);
+		Category = MCModels::GetTag(Scene, Tags::Category);
 	}
 
 	TStrongObjectPtr<UMCSettings> JobSettings(NewObject<UMCSettings>(GetTransientPackage(), NAME_None, RF_Transient));
@@ -591,7 +599,7 @@ FMCImportResult UMCLibrary::ReimportModel(const FString& ScenePath, const FStrin
 	FString PreviousMap;
 	{
 		MCRun::FViewportPause Viewports(JobSettings->bPauseViewportsDuringRun);
-		FJob Job{ *JobSettings, /*bReimport*/ true, ScenePath, Fingerprint, DisplayName, ImportId };
+		FJob Job{ *JobSettings, /*bReimport*/ true, ScenePath, Fingerprint, DisplayName, ImportId, Category };
 		MCRun::FRunner Runner(Result, AllStages(true), TEXT("Re-import"));
 		RunImportStages(Runner, Job, Result, PreviousMap);
 		Runner.Finish();
@@ -678,6 +686,36 @@ bool UMCLibrary::SetModelDisplayName(const FString& ScenePath, const FString& Na
 {
 	OutError.Reset();
 	return MCModels::SetDisplayName(ScenePath, Name, OutError);
+}
+
+bool UMCLibrary::SetModelCategory(const FString& ScenePath, const FString& Category, FString& OutError)
+{
+	OutError.Reset();
+	return MCModels::SetCategory(ScenePath, Category, OutError);
+}
+
+FMCAssessment UMCLibrary::AssessModel(const FString& ScenePath, bool bWriteReport)
+{
+	FMCAssessment Assessment;
+	const TArray<FMCSceneEntry> Scenes = MCModels::FindScenes(/*bIncludePlugins*/ true);
+	const FMCSceneEntry* Entry = Scenes.FindByPredicate([&ScenePath](const FMCSceneEntry& Scene) { return Scene.ScenePath == ScenePath; });
+	if (!Entry)
+	{
+		Assessment.Error = FString::Printf(TEXT("Scene not found: %s"), *ScenePath);
+		return Assessment;
+	}
+
+	// Assessed with the settings the model was imported with, so the schedule names and thresholds match it.
+	TStrongObjectPtr<UMCSettings> Settings(NewObject<UMCSettings>(GetTransientPackage(), NAME_None, RF_Transient));
+	Settings->CopySettingsFrom(*GetDefault<UMCSettings>());
+	MCTemplates::ApplyRecorded(ScenePath, *Settings);
+
+	Assessment = MCAssess::Run(Entry->Folder, *Settings);
+	if (Assessment.bSucceeded && bWriteReport)
+	{
+		Assessment.ReportFile = MCAssess::WriteReport(Assessment, Entry->DisplayName);
+	}
+	return Assessment;
 }
 
 FMCRemovalPlan UMCLibrary::PlanRemoveModel(const FString& ScenePath)

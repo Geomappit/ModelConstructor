@@ -11,6 +11,19 @@ class SMCReimportPanel;
 class SScrollBox;
 struct FSlateBrush;
 
+/** Checks on a model's source file, shared by the list and the details. */
+namespace MCModelList
+{
+	/** True when the source file on disk is newer than the import. */
+	bool SourceChanged(const FMCSceneEntry& Entry);
+
+	/** True when a source file is recorded but is no longer there. */
+	bool SourceMissing(const FMCSceneEntry& Entry);
+
+	/** True for the heading row of a category in the list. */
+	bool IsHeading(const FMCSceneEntry& Entry);
+}
+
 /**
  * Model Manager page: every Datasmith scene in the project on the left; the selected model's details,
  * levels and actions on the right, with a re-import section that opens under the details.
@@ -32,6 +45,7 @@ public:
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
+	virtual ~SMCModelManager() override;
 
 	void Refresh();
 	void RefreshIfStale();
@@ -50,6 +64,9 @@ private:
 	TSharedRef<SWidget> BuildButtonRow();
 	TSharedRef<SWidget> BuildLevels();
 	TSharedRef<SWidget> MakeMoreMenu();
+	TSharedRef<SWidget> MakeCategoryMenu();
+	TSharedRef<SWidget> BuildCategoryRow();
+	TSharedRef<ITableRow> MakeListRow(FEntry Item, const TSharedRef<STableViewBase>& OwnerTable);
 
 	void ApplyFilter();
 	void OnSelectionChanged(FEntry Item, ESelectInfo::Type SelectInfo);
@@ -66,6 +83,10 @@ private:
 	void OnRename();
 	void OnRemove();
 	void OnSaveAsTemplate();
+	void OnAssess();
+	void SetCategory(const FString& Category);
+	void ToggleGroup(const FString& Category);
+	void OnAssetRegistryLoaded();
 
 	FSimpleDelegate OnImportNew;
 	FOnTemplateNamed OnOpenSettings;
@@ -79,7 +100,14 @@ private:
 	FString FilterText;
 
 	TArray<FEntry> AllItems;
+	/** Models that pass the search, under one heading row per category. A heading row has an empty scene path. */
 	TArray<FEntry> FilteredItems;
+	int32 ShownModels = 0;
+	TMap<FString, int32> GroupCounts;
+	TSet<FString> CollapsedGroups;
+	/** The verdict of the last assessment of each scene in this editor session. */
+	TMap<FString, FString> Verdicts;
+	FDelegateHandle RegistryLoadedHandle;
 	TArray<TSharedPtr<FString>> LevelItems;
 
 	TSharedPtr<SListView<FEntry>> List;

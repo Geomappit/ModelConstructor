@@ -4,7 +4,9 @@
 
 #include "SMCModelManager.h"
 #include "SMCDialogs.h"
+#include "SMCFields.h"
 #include "MCLibrary.h"
+#include "MCModels.h"
 #include "MCSettings.h"
 #include "MCTemplates.h"
 #include "ContentBrowserModule.h"
@@ -15,7 +17,11 @@
 #include "Modules/ModuleManager.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/Input/SComboButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Input/SMultiLineEditableTextBox.h"
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -43,6 +49,155 @@ TSharedRef<SWidget> SMCModelManager::MakeMoreMenu()
 		LOCTEXT("SaveAsTemplateTip", "Make a project template from the settings this model was imported with, then open it on the Settings page."), FSlateIcon(),
 		Action([this]() { OnSaveAsTemplate(); }, HasSettings));
 	return Menu.MakeWidget();
+}
+
+TSharedRef<SWidget> SMCModelManager::BuildCategoryRow()
+{
+	auto Category = [this]() { const FEntry Item = Selected(); return Item.IsValid() ? Item->Category : FString(); };
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+		[
+			SNew(STextBlock)
+			.ColorAndOpacity(FSlateColor::UseSubduedForeground())
+			.Text(LOCTEXT("CategoryLabel", "Category"))
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SComboButton)
+			.ToolTipText(LOCTEXT("CategoryTip", "A label of your own that groups the model list. Pick one or type a new one. It is stored on the scene asset and changes nothing else."))
+			.OnGetMenuContent(this, &SMCModelManager::MakeCategoryMenu)
+			.ButtonContent()
+			[
+				MCFields::Pill(
+					TAttribute<FText>::CreateLambda([Category]() { const FString Name = Category(); return Name.IsEmpty() ? LOCTEXT("CategoryNone", "Set a category") : FText::FromString(Name); }),
+					TAttribute<FSlateColor>::CreateLambda([Category]() { return FSlateColor(MCFields::CategoryColor(Category())); }))
+			]
+		];
+}
+
+TSharedRef<SWidget> SMCModelManager::MakeCategoryMenu()
+{
+	TArray<FString> Names;
+	for (const FEntry& Item : AllItems)
+	{
+		if (!Item->Category.IsEmpty() && !Names.ContainsByPredicate([&Item](const FString& Name) { return Name.Equals(Item->Category, ESearchCase::IgnoreCase); }))
+		{
+			Names.Add(Item->Category);
+		}
+	}
+	Names.Sort([](const FString& A, const FString& B) { return A.Compare(B, ESearchCase::IgnoreCase) < 0; });
+
+	FMenuBuilder Menu(true, nullptr);
+	Menu.BeginSection(NAME_None, LOCTEXT("CategoryNewSection", "New category"));
+	Menu.AddWidget(
+		SNew(SBox)
+		.WidthOverride(200.f)
+		.Padding(FMargin(8.f, 2.f))
+		[
+			SNew(SEditableTextBox)
+			.HintText(LOCTEXT("CategoryNewHint", "Type a name and press Enter"))
+			.OnTextCommitted_Lambda([this](const FText& Text, ETextCommit::Type Commit)
+			{
+				if (Commit == ETextCommit::OnEnter && !Text.ToString().TrimStartAndEnd().IsEmpty())
+				{
+					FSlateApplication::Get().DismissAllMenus();
+					SetCategory(Text.ToString());
+				}
+			})
+		],
+		FText::GetEmpty(), /*bNoIndent*/ true);
+	Menu.EndSection();
+
+	if (Names.Num() > 0)
+	{
+		Menu.BeginSection(NAME_None, LOCTEXT("CategoryExistingSection", "Categories"));
+		for (const FString& Name : Names)
+		{
+			Menu.AddMenuEntry(FUIAction(FExecuteAction::CreateLambda([this, Name]() { SetCategory(Name); })),
+				SNew(SBox)
+				.HAlign(HAlign_Left)
+				[
+					MCFields::Pill(FText::FromString(Name), FSlateColor(MCFields::CategoryColor(Name)))
+				]);
+		}
+		Menu.EndSection();
+	}
+
+	Menu.AddSeparator();
+	Menu.AddMenuEntry(LOCTEXT("CategoryClear", "No category"), LOCTEXT("CategoryClearTip", "Take this model out of its category."), FSlateIcon(),
+		FUIAction(FExecuteAction::CreateLambda([this]() { SetCategory(FString()); }),
+			FCanExecuteAction::CreateLambda([this]() { const FEntry Item = Selected(); return Item.IsValid() && !Item->Category.IsEmpty(); })));
+	return Menu.MakeWidget();
+}
+
+void SMCModelManager::SetCategory(const FString& Category)
+{
+	const FEntry Item = Selected();
+	if (!Item.IsValid())
+	{
+		return;
+	}
+	// A new name that differs only by case joins the category that is already there.
+	FString Name = Category.TrimStartAndEnd();
+	for (const FEntry& Other : AllItems)
+	{
+		if (Other->Category.Equals(Name, ESearchCase::IgnoreCase))
+		{
+			Name = Other->Category;
+			break;
+		}
+	}
+	FString Error;
+	if (!UMCLibrary::SetModelCategory(Item->ScenePath, Name, Error))
+	{
+		FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Error));
+	}
+	CollapsedGroups.Remove(Name);
+	Refresh();
+}
+
+void SMCModelManager::OnAssess()
+{
+	const FEntry Item = Selected();
+	if (!Item.IsValid())
+	{
+		return;
+	}
+	// The assessment reads actors, so the model's level has to be the open one.
+	const FString Level = !Item->LevelPath.IsEmpty() ? Item->LevelPath : (Item->Levels.Num() > 0 ? Item->Levels[0] : FString());
+	if (!Level.IsEmpty() && MCModels::CurrentMapPackage() != Level)
+	{
+		const FText Question = FText::Format(LOCTEXT("AssessOpenLevel", "The assessment reads the model in its level, which is not the open one.\n\nOpen {0} now? You are asked to save unsaved level changes first."), FText::FromString(Level));
+		if (FMessageDialog::Open(EAppMsgType::YesNo, Question) != EAppReturnType::Yes || !UMCLibrary::OpenLevel(Level))
+		{
+			return;
+		}
+	}
+
+	const FMCAssessment Assessment = UMCLibrary::AssessModel(Item->ScenePath, /*bWriteReport*/ true);
+	if (!Assessment.bSucceeded)
+	{
+		FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Assessment.Error));
+		return;
+	}
+	Verdicts.Add(Item->ScenePath, Assessment.Verdict);
+
+	TArray<FString> Lines = Assessment.Lines;
+	if (!Assessment.ReportFile.IsEmpty())
+	{
+		Lines.Add(FString());
+		Lines.Add(TEXT("Saved to ") + Assessment.ReportFile);
+	}
+	const FString Text = FString::Join(Lines, LINE_TERMINATOR);
+	const TSharedRef<SWidget> Content = SNew(SMultiLineEditableTextBox)
+		.IsReadOnly(true)
+		.AutoWrapText(true)
+		.Text(FText::FromString(Text));
+	if (MCDialogs::RunModal(FText::Format(LOCTEXT("AssessTitle", "Instancing assessment: {0}"), FText::FromString(Item->DisplayName)), Content,
+		LOCTEXT("AssessCopy", "Copy and close"), nullptr, FVector2D(720.f, 460.f)))
+	{
+		FPlatformApplicationMisc::ClipboardCopy(*Text);
+	}
 }
 
 void SMCModelManager::OnShowInContentBrowser()

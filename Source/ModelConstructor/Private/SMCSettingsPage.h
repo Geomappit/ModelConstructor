@@ -94,6 +94,8 @@ private:
 	/** State() when the item was loaded or last saved. */
 	FString SavedState;
 	bool bDirty = false;
+	/** What the enabled schedule plugin offers, shown for templates with schedule support. Read when an item loads. */
+	FText ScheduleInfo;
 	/** Set while the list selection is changed in code, so the change is not taken as the user's. */
 	bool bSelectingInCode = false;
 };

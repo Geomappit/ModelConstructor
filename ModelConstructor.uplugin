@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 9,
-	"VersionName": "1.0.0",
+	"Version": 10,
+	"VersionName": "1.1.0",
 	"FriendlyName": "Model Constructor",
 	"Description": "Datasmith import and model preparation tools for Unreal Engine, for BIM and Twin Sync workflows.",
 	"Category": "Editor",

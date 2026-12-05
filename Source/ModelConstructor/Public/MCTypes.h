@@ -96,6 +96,10 @@ struct MODELCONSTRUCTOR_API FMCImportResult
 	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
 	TArray<FString> Warnings;
 
+	/** Information from the report that needs no action, such as the instancing assessment. */
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	TArray<FString> Notes;
+
 	/** Asset and actor counts from the report stage. */
 	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
 	TMap<FString, int32> Counters;
@@ -174,6 +178,42 @@ struct MODELCONSTRUCTOR_API FMCSceneEntry
 	/** The template the last import started from, or empty. Ends in " (changed)" when settings were edited. */
 	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
 	FString TemplateName;
+
+	/** A label the user gives the model to group the model list. Empty when none is set. */
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	FString Category;
+};
+
+/** How much of a model could be instanced, and how its translucent geometry is laid out. Read only: building one changes nothing. */
+USTRUCT(BlueprintType)
+struct MODELCONSTRUCTOR_API FMCAssessment
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	bool bSucceeded = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	FString Error;
+
+	/** True when the share of components that could be instanced reaches Instancing Worthwhile Percent. */
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	bool bWorthwhile = false;
+
+	/** One sentence: whether instancing is worth doing for this model. */
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	FString Verdict;
+
+	/** The full assessment, one line each. */
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	TArray<FString> Lines;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	TMap<FString, int32> Counters;
+
+	/** Text file the assessment was written to. Empty when it was not written. */
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	FString ReportFile;
 };
 
 /** What RemoveModel would delete, and why it might refuse. Nothing is changed by building a plan. */
