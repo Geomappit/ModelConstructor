@@ -84,11 +84,11 @@ void SMCSettingsPage::Construct(const FArguments& InArgs)
 		[
 			SNew(SSplitter)
 			.Orientation(Orient_Horizontal)
-			+ SSplitter::Slot().Value(0.28f)
+			+ SSplitter::Slot().Value(0.28f).MinSize(MCFields::MinSidePanelWidth)
 			[
 				BuildList()
 			]
-			+ SSplitter::Slot().Value(0.72f)
+			+ SSplitter::Slot().Value(0.72f).MinSize(MCFields::MinMainPanelWidth)
 			[
 				BuildEditor()
 			]

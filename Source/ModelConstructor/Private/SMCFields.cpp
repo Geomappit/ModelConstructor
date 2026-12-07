@@ -7,6 +7,7 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SComboBox.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -30,7 +31,7 @@ TSharedRef<SWidget> MCFields::Label(const FText& Text)
 	return SNew(SBox)
 		.WidthOverride(LabelWidth)
 		[
-			SNew(STextBlock).Text(Text)
+			SNew(STextBlock).Text(Text).ToolTipText(Text).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 		];
 }
 
@@ -40,7 +41,7 @@ TSharedRef<SWidget> MCFields::Group(const FText& Title, const TSharedRef<SWidget
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
 		[
-			SNew(STextBlock).Text(Title).Font(SectionFont())
+			SNew(STextBlock).Text(Title).Font(SectionFont()).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -64,13 +65,14 @@ TSharedRef<SWidget> MCFields::PageHeader(const FText& Title, const FText& Descri
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(Title).Font(TitleFont())
+			SNew(STextBlock).Text(Title).Font(TitleFont()).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 		[
-			SNew(SBox)
-			.MaxDesiredWidth(DescriptionMaxWidth)
-			.HAlign(HAlign_Left)
+			// The slot's width does not depend on the text's own wrapped size, so the text widens again
+			// when the page does. Left-aligning a wrapped block would keep it at its narrowest wrap.
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).MaxWidth(DescriptionMaxWidth)
 			[
 				SNew(STextBlock)
 				.Text(Description)
@@ -82,7 +84,7 @@ TSharedRef<SWidget> MCFields::PageHeader(const FText& Title, const FText& Descri
 
 TSharedRef<SWidget> MCFields::Section(const FText& Title)
 {
-	return SNew(STextBlock).Text(Title).Font(SectionFont());
+	return SNew(STextBlock).Text(Title).Font(SectionFont()).OverflowPolicy(ETextOverflowPolicy::Ellipsis);
 }
 
 TSharedRef<SWidget> MCFields::ValueRow(const FText& Name, TAttribute<FText> Value, TAttribute<FSlateColor> Color)
@@ -96,6 +98,8 @@ TSharedRef<SWidget> MCFields::ValueRow(const FText& Name, TAttribute<FText> Valu
 			[
 				SNew(STextBlock)
 				.Text(Name)
+				.ToolTipText(Name)
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 				.ColorAndOpacity(FSlateColor::UseSubduedForeground())
 			]
 		]
@@ -132,7 +136,7 @@ TSharedRef<SWidget> MCFields::IconButton(FName Icon, const FText& LabelText, con
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 				[
-					SNew(STextBlock).Text(LabelText)
+					SNew(STextBlock).Text(LabelText).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 				]
 			]
 		];
@@ -162,6 +166,54 @@ TSharedRef<SWidget> MCFields::Pill(TAttribute<FText> Text, TAttribute<FSlateColo
 			.Text(Text)
 			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 8))
 			.ColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.95f))
+		];
+}
+
+TSharedRef<SWidget> MCFields::TranslucentRow(TAttribute<EMCTranslucentHandling> Value, TFunction<void(EMCTranslucentHandling)> OnChanged)
+{
+	using FOption = TSharedPtr<EMCTranslucentHandling>;
+	// The combo box keeps a pointer to its options, so they live for the whole session.
+	static TArray<FOption> Options = {
+		MakeShared<EMCTranslucentHandling>(EMCTranslucentHandling::KeepTranslucent),
+		MakeShared<EMCTranslucentHandling>(EMCTranslucentHandling::Dither) };
+
+	auto NameOf = [](EMCTranslucentHandling Handling)
+	{
+		return StaticEnum<EMCTranslucentHandling>()->GetDisplayNameTextByValue(static_cast<int64>(Handling));
+	};
+	auto TipOf = [](EMCTranslucentHandling Handling)
+	{
+		const UEnum* Enum = StaticEnum<EMCTranslucentHandling>();
+		return Enum->GetToolTipTextByIndex(Enum->GetIndexByValue(static_cast<int64>(Handling)));
+	};
+
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+		[
+			Label(LOCTEXT("TranslucentLabel", "Translucent"))
+		]
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+		[
+			SNew(SComboBox<FOption>)
+			.OptionsSource(&Options)
+			.ToolTipText_Lambda([Value, TipOf]() { return TipOf(Value.Get()); })
+			.OnGenerateWidget_Lambda([NameOf, TipOf](FOption Item) -> TSharedRef<SWidget>
+			{
+				return SNew(STextBlock).Text(NameOf(*Item)).ToolTipText(TipOf(*Item));
+			})
+			.OnSelectionChanged_Lambda([OnChanged](FOption Item, ESelectInfo::Type)
+			{
+				if (Item.IsValid())
+				{
+					OnChanged(*Item);
+				}
+			})
+			[
+				// Shows the value rather than the picked item, so a value set elsewhere is shown too.
+				SNew(STextBlock)
+				.Text_Lambda([Value, NameOf]() { return NameOf(Value.Get()); })
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+			]
 		];
 }
 

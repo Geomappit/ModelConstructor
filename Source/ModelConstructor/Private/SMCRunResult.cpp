@@ -1,6 +1,7 @@
 // Copyright 2026 GeoMappit. Licensed under the Apache License, Version 2.0. See LICENSE in the plugin root.
 
 #include "SMCRunResult.h"
+#include "SMCFields.h"
 #include "SMCDialogs.h"
 #include "ContentBrowserModule.h"
 #include "FileHelpers.h"
@@ -164,7 +165,7 @@ void SMCRunResult::Construct(const FArguments& InArgs)
 		// Stages and warnings scroll on their own; drag the bar between them to give either more room.
 		SNew(SSplitter)
 		.Orientation(Orient_Vertical)
-		+ SSplitter::Slot().Value(0.65f)
+		+ SSplitter::Slot().Value(0.65f).MinSize(MCFields::MinResultPanelHeight)
 		[
 			SNew(SBorder)
 			.BorderImage(FAppStyle::GetBrush("ToolPanel.GroupBorder"))
@@ -187,7 +188,7 @@ void SMCRunResult::Construct(const FArguments& InArgs)
 				)
 			]
 		]
-		+ SSplitter::Slot().Value(0.35f)
+		+ SSplitter::Slot().Value(0.35f).MinSize(MCFields::MinResultPanelHeight)
 		[
 			SAssignNew(WarningsBox, SMultiLineEditableTextBox)
 			.IsReadOnly(true)

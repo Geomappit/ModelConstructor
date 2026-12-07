@@ -129,6 +129,16 @@ TSharedRef<SWidget> SMCImportPage::BuildModelBox()
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)
 		[
 			BuildNameRow()
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)
+		[
+			MCFields::TranslucentRow(
+				TAttribute<EMCTranslucentHandling>::CreateLambda([this]() { return Settings->TranslucentHandling; }),
+				[this](EMCTranslucentHandling Handling)
+				{
+					Settings->TranslucentHandling = Handling;
+					Settings->SaveConfig();
+				})
 		];
 
 	return MCFields::Group(LOCTEXT("ModelGroup", "Model"), Rows);

@@ -52,6 +52,8 @@ private:
 	FString Option;
 	TArray<FOption> Options;
 	TSharedPtr<SComboBox<FOption>> OptionCombo;
+	/** Chosen on the panel, starting from the value recorded with the model. */
+	EMCTranslucentHandling Handling = EMCTranslucentHandling::KeepTranslucent;
 	FText SummaryText;
 	TSharedPtr<SMCRunResult> RunResult;
 };

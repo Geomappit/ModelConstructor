@@ -6,6 +6,7 @@
 #include "MCRun.h"
 #include "MCSchedule.h"
 #include "MCSettings.h"
+#include "MCTranslucent.h"
 #include "AssetCompilingManager.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
@@ -54,11 +55,6 @@ namespace
 	const TCHAR* DitherFunctionName = TEXT("DitherTemporalAA");
 	constexpr int32 MaxNamesPerWarning = 10;
 
-	/** Report thresholds. Above them a model is likely to be slow to save or to hit engine size limits. */
-	constexpr int32 LargeLevelActorCount = 100000;
-	constexpr int64 LargeMeshTriangles = 20000000;
-	constexpr double LargeMeshExtentCm = 1.0e7;
-
 	FString JoinNames(const TArray<FString>& Names)
 	{
 		if (Names.Num() <= MaxNamesPerWarning)
@@ -101,23 +97,6 @@ namespace
 		}
 	}
 
-	bool CallsFunction(UMaterial* Material, const FString& NameContains)
-	{
-		if (NameContains.IsEmpty())
-		{
-			return false;
-		}
-		for (UMaterialExpression* Expression : Material->GetExpressions())
-		{
-			const UMaterialExpressionMaterialFunctionCall* Call = Cast<UMaterialExpressionMaterialFunctionCall>(Expression);
-			if (Call && Call->MaterialFunction && Call->MaterialFunction->GetName().Contains(NameContains))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
 	bool IsDither(const UMaterialExpression* Expression)
 	{
 		const UMaterialExpressionMaterialFunctionCall* Call = Cast<UMaterialExpressionMaterialFunctionCall>(Expression);
@@ -142,7 +121,10 @@ namespace
 		TArray<TPair<UMaterialExpressionTextureBase*, EMaterialSamplerType>> Samplers;
 		UMaterialExpressionMaterialFunctionCall* ExistingDither = nullptr;
 		bool bWireDither = false;
-		bool bSetMasked = false;
+		/** Translucent with a driven opacity mask, so a masked copy of it dithers. */
+		bool bVariant = false;
+		/** The masked copy is missing or is not yet the material's Nanite override. */
+		bool bSetVariant = false;
 		bool bSetNanite = false;
 		bool bSetInstanced = false;
 		/** The schedule function call whose own outputs drive the material, with the exact output names to connect. Empty names are left alone. */
@@ -152,7 +134,7 @@ namespace
 
 		bool HasWork() const
 		{
-			return Samplers.Num() > 0 || bWireDither || bSetMasked || bSetNanite || bSetInstanced || !ScheduleOpacity.IsEmpty() || !ScheduleMask.IsEmpty();
+			return Samplers.Num() > 0 || bWireDither || bSetVariant || bSetNanite || bSetInstanced || !ScheduleOpacity.IsEmpty() || !ScheduleMask.IsEmpty();
 		}
 	};
 
@@ -213,15 +195,7 @@ namespace
 		return 1.f;
 	}
 
-	bool IsInFolder(const UObject* Object, const FString& Folder)
-	{
-		if (!Object)
-		{
-			return false;
-		}
-		const FString Package = Object->GetPackage()->GetName();
-		return Package == Folder || Package.StartsWith(Folder + TEXT("/"));
-	}
+	using MCTranslucent::IsInFolder;
 
 	bool ProjectUsesVirtualTextures()
 	{
@@ -541,11 +515,13 @@ void RunTexture(const FContext& Context, FMCStageResult& Stage)
 void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 {
 	const UMCSettings& S = Context.Settings;
-	const bool bConvert = S.bConvertTranslucentToMaskedWithDither;
+	const bool bConvert = S.TranslucentHandling == EMCTranslucentHandling::Dither;
 	const bool bNanite = S.bSetUsedWithNanite;
 
 	const TArray<UMaterial*> Materials = LoadAssets<UMaterial>(Context.Folder);
-	const TArray<UMaterialInstanceConstant*> Instances = LoadAssets<UMaterialInstanceConstant>(Context.Folder);
+	// Masked copies from an earlier run are instances too, but they are made here rather than imported.
+	const TArray<UMaterialInstanceConstant*> Instances = LoadAssets<UMaterialInstanceConstant>(Context.Folder).FilterByPredicate(
+		[](const UMaterialInstanceConstant* Instance) { return !MCTranslucent::IsVariant(Instance); });
 	const FVirtualTexturePlan VirtualPlan = PlanVirtualTexturesFor(Context, Materials, Instances, LoadAssets<UTexture2D>(Context.Folder));
 	const bool bSamplers = VirtualPlan.Samplers.Num() > 0;
 	const bool bConnectSchedule = S.bScheduleAnimationSupport && S.bConnectScheduleOpacityOutputs;
@@ -561,7 +537,7 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 	UMaterialFunctionInterface* DitherFunction = bConvert ? LoadObject<UMaterialFunctionInterface>(nullptr, DitherFunctionPath) : nullptr;
 	if (bConvert && !DitherFunction)
 	{
-		AddWarning(Context.Warnings, FString::Printf(TEXT("Engine material function %s not found; translucent materials were not converted"), DitherFunctionPath));
+		AddWarning(Context.Warnings, FString::Printf(TEXT("Engine material function %s not found, so translucent materials without their own opacity mask got no masked copy"), DitherFunctionPath));
 	}
 	const bool bCanConvert = bConvert && DitherFunction;
 
@@ -572,6 +548,9 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 	TArray<FString> Incomplete;
 	TArray<FString> ScheduleMaskBusy;
 	TArray<FString> ScheduleIncomplete;
+	TArray<FString> VariantFailed;
+	TArray<UMaterialInstanceConstant*> PendingVariants;
+	TSet<UMaterial*> MaskedParents;
 	int32 ScheduleConnected = 0;
 
 	auto MakePlan = [&](UMaterial* Material) -> FMaterialPlan&
@@ -622,7 +601,7 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 			{
 				Plan.ScheduleOpacity = MCSchedule::FindOutput(Schedule, MCSchedule::OpacityOutput);
 			}
-			Plan.bSetMasked = bConvert && bTranslucent && (!MaskDriver || MaskDriver == Schedule);
+			Plan.bVariant = bConvert && bTranslucent && (!MaskDriver || MaskDriver == Schedule);
 		}
 		else if (bCanConvert && bSelected)
 		{
@@ -634,8 +613,14 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 			else
 			{
 				Plan.bWireDither = MaskDriver == nullptr;
-				Plan.bSetMasked = bTranslucent;
+				Plan.bVariant = bTranslucent;
 			}
+		}
+		if (Plan.bVariant)
+		{
+			MaskedParents.Add(Material);
+			const UMaterialInstanceConstant* Variant = MCTranslucent::FindVariant(Material);
+			Plan.bSetVariant = !Variant || Material->GetNaniteOverride(TMicRecursionGuard()) != Variant;
 		}
 
 		Plan.bSetNanite = bNanite && !UMaterialEditingLibrary::HasMaterialUsage(Material, MATUSAGE_Nanite);
@@ -718,6 +703,13 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 				}
 			}
 		}
+		// A copy's blend mode differs from its parent's, so it needs shaders of its own. They are
+		// compiled once the parent has its final graph.
+		for (UMaterialInstanceConstant* Variant : PendingVariants)
+		{
+			UMaterialEditingLibrary::UpdateMaterialInstance(Variant);
+		}
+		PendingVariants.Reset();
 		Batch.Reset();
 	};
 
@@ -772,10 +764,17 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 					ScheduleIncomplete.Add(Material->GetName());
 				}
 			}
-			if (Plan.bSetMasked)
+			if (Plan.bSetVariant)
 			{
-				Material->BlendMode = BLEND_Masked;
-				Material->bHasPixelAnimation = false;
+				bool bVariantChanged = false;
+				if (!MCTranslucent::SetMaterialVariant(Material, bVariantChanged))
+				{
+					VariantFailed.Add(Material->GetName());
+				}
+				else if (bVariantChanged)
+				{
+					PendingVariants.Add(MCTranslucent::FindVariant(Material));
+				}
 			}
 			if (Plan.bSetNanite)
 			{
@@ -797,22 +796,31 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 		UpdateBatch();
 	}
 
-	if (Stage.State != EMCStageState::Cancelled && bCanConvert)
+	// Instances come after their parents, so a parent in the folder already has its mask and its own copy.
+	TArray<FString> NoMaskedParent;
+	if (Stage.State != EMCStageState::Cancelled && bConvert)
 	{
-		TArray<FString> Overridden;
-		RunAssetPass<UMaterialInstanceConstant>(Stage, Instances,
-			[](UMaterialInstanceConstant* Instance)
+		Stage.Total += Instances.Num();
+		for (UMaterialInstanceConstant* Instance : Instances)
+		{
+			switch (MCTranslucent::SetInstanceVariant(Instance, Context.Folder, MaskedParents))
 			{
-				return Instance->BasePropertyOverrides.bOverride_BlendMode && Instance->BasePropertyOverrides.BlendMode == BLEND_Translucent;
-			},
-			[&](UMaterialInstanceConstant* Instance)
-			{
-				Instance->Modify();
-				Instance->BasePropertyOverrides.BlendMode = BLEND_Masked;
-				UMaterialEditingLibrary::UpdateMaterialInstance(Instance);
-				Overridden.Add(Instance->GetName());
-			});
-		AddListWarning(Context.Warnings, TEXT("material instances overridden from translucent to masked; their parent decides the opacity mask"), Overridden);
+			case MCTranslucent::EInstanceResult::Changed:
+				++Stage.Changed;
+				break;
+			case MCTranslucent::EInstanceResult::NoMaskedParent:
+				NoMaskedParent.Add(Instance->GetName());
+				++Stage.AlreadyOk;
+				break;
+			case MCTranslucent::EInstanceResult::Failed:
+				VariantFailed.Add(Instance->GetName());
+				++Stage.AlreadyOk;
+				break;
+			default:
+				++Stage.AlreadyOk;
+				break;
+			}
+		}
 	}
 
 	if (Stage.Changed > 0)
@@ -821,7 +829,9 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 		FEditorSupportDelegates::RedrawAllViewports.Broadcast();
 	}
 
-	AddListWarning(Context.Warnings, TEXT("materials left translucent because their opacity mask is already driven by something else"), Blocked);
+	AddListWarning(Context.Warnings, TEXT("translucent materials got no masked copy because their opacity mask is already driven by something else"), Blocked);
+	AddListWarning(Context.Warnings, FString::Printf(TEXT("translucent materials got no masked copy because an asset named <material>%s already exists or could not be made"), MCTranslucent::VariantSuffix), VariantFailed);
+	AddListWarning(Context.Warnings, TEXT("translucent material instances got no masked copy because their parent has no masked form: its opacity mask is not driven, or it is outside the model folder and has no Nanite Override Material"), NoMaskedParent);
 	AddListWarning(Context.Warnings, TEXT("materials had no opacity source, so a constant drives the dither"), ConstantFallback);
 	AddListWarning(Context.Warnings, TEXT("materials where the dither was only partly connected"), Incomplete);
 	AddListWarning(Context.Warnings, TEXT("schedule materials kept their own opacity mask wiring, so the function's Opacity Mask output was not connected"), ScheduleMaskBusy);
@@ -884,271 +894,6 @@ void FinishBuilds(FMCStageResult& Stage)
 		Stage.Detail += TEXT(": ") + FString::Join(Parts, TEXT(", "));
 	}
 	UE_LOG(LogModelConstructor, Log, TEXT("%s"), *Stage.Detail);
-}
-
-void RunReport(const FContext& Context, FMCImportResult& Result, FMCStageResult& Stage)
-{
-	const UMCSettings& S = Context.Settings;
-	const TArray<UStaticMesh*> Meshes = LoadAssets<UStaticMesh>(Context.Folder);
-	const TArray<UMaterial*> Materials = LoadAssets<UMaterial>(Context.Folder);
-	const TArray<UTexture2D*> Textures = LoadAssets<UTexture2D>(Context.Folder);
-	const int32 InstanceCount = FindAssets(Context.Folder, UMaterialInstanceConstant::StaticClass()).Num();
-
-	TArray<FString> NaniteOff;
-	TArray<FString> SimpleLeft;
-	TArray<FString> HugeMeshes;
-	TArray<FString> FarMeshes;
-	for (UStaticMesh* Mesh : Meshes)
-	{
-		if (S.bEnableNanite && !Mesh->NaniteSettings.bEnabled)
-		{
-			NaniteOff.Add(Mesh->GetName());
-		}
-		const UBodySetup* Body = Mesh->GetBodySetup();
-		const int32 ExpectedShapes = S.CollisionMode == EMCCollisionMode::SimpleBox ? 1 : 0;
-		if (S.CollisionMode != EMCCollisionMode::KeepImported && Body && Body->AggGeom.GetElementCount() > ExpectedShapes)
-		{
-			SimpleLeft.Add(Mesh->GetName());
-		}
-		const int64 Triangles = SourceTriangles(Mesh);
-		if (Triangles > LargeMeshTriangles)
-		{
-			HugeMeshes.Add(FString::Printf(TEXT("%s (%lld)"), *Mesh->GetName(), Triangles));
-		}
-		if (Mesh->GetBounds().BoxExtent.GetMax() > LargeMeshExtentCm)
-		{
-			FarMeshes.Add(Mesh->GetName());
-		}
-	}
-
-	TArray<FString> Translucent;
-	int32 ScheduleMaterials = 0;
-	const FString ScheduleFunction = S.ScheduleFunctionNameContains.TrimStartAndEnd();
-	for (UMaterial* Material : Materials)
-	{
-		if (Material->BlendMode == BLEND_Translucent)
-		{
-			Translucent.Add(Material->GetName());
-		}
-		ScheduleMaterials += CallsFunction(Material, ScheduleFunction) ? 1 : 0;
-	}
-
-	// Instances whose parent lives outside the folder are not edited by the material pass, so their
-	// parent can still be translucent or missing the Nanite usage.
-	TArray<FString> ExternalTranslucent;
-	TArray<FString> ExternalNoNanite;
-	{
-		TSet<UMaterial*> CheckedParents;
-		for (UMaterialInstanceConstant* Instance : LoadAssets<UMaterialInstanceConstant>(Context.Folder))
-		{
-			UMaterial* Base = Instance->GetMaterial();
-			if (!Base || IsInFolder(Base, Context.Folder))
-			{
-				continue;
-			}
-			if (Instance->GetBlendMode() == BLEND_Translucent)
-			{
-				ExternalTranslucent.Add(Instance->GetName());
-			}
-			if (S.bEnableNanite && S.bSetUsedWithNanite && !CheckedParents.Contains(Base))
-			{
-				CheckedParents.Add(Base);
-				if (!UMaterialEditingLibrary::HasMaterialUsage(Base, MATUSAGE_Nanite))
-				{
-					ExternalNoNanite.Add(Base->GetPathName());
-				}
-			}
-		}
-	}
-
-	TArray<FString> OverCap;
-	if (S.MaxTextureSize > 0)
-	{
-		for (UTexture2D* Texture : Textures)
-		{
-			if (!Texture->Source.IsValid())
-			{
-				continue;
-			}
-			const int64 Largest = FMath::Max<int64>(Texture->Source.GetSizeX(), Texture->Source.GetSizeY());
-			if (Largest > S.MaxTextureSize && (Texture->MaxTextureSize <= 0 || Texture->MaxTextureSize > S.MaxTextureSize))
-			{
-				OverCap.Add(Texture->GetName());
-			}
-		}
-	}
-
-	int32 LevelActors = 0;
-	int32 SceneActors = 0;
-	int32 OwnSceneActors = 0;
-	int32 MeshActors = 0;
-	FBox Bounds(ForceInit);
-	const FSoftObjectPath ScenePath(Result.ScenePath);
-
-	UUnrealEditorSubsystem* EditorSubsystem = GEditor ? GEditor->GetEditorSubsystem<UUnrealEditorSubsystem>() : nullptr;
-	UWorld* World = EditorSubsystem ? EditorSubsystem->GetEditorWorld() : nullptr;
-	if (World)
-	{
-		for (TActorIterator<AActor> It(World); It; ++It)
-		{
-			++LevelActors;
-		}
-		for (TActorIterator<ADatasmithSceneActor> It(World); It; ++It)
-		{
-			++SceneActors;
-			if (!It->Scene || FSoftObjectPath(It->Scene.Get()) != ScenePath)
-			{
-				continue;
-			}
-			++OwnSceneActors;
-			for (const TPair<FName, TSoftObjectPtr<AActor>>& Pair : It->RelatedActors)
-			{
-				const AActor* Actor = Pair.Value.Get();
-				if (Actor && Actor->FindComponentByClass<UStaticMeshComponent>())
-				{
-					++MeshActors;
-					Bounds += Actor->GetComponentsBoundingBox(/*bNonColliding*/ true);
-				}
-			}
-		}
-	}
-
-	int32 ScheduleActors = 0;
-	int32 TaggedActors = 0;
-	const FString ScheduleClass = S.ScheduleActorClassName.TrimStartAndEnd();
-	if (World && !ScheduleClass.IsEmpty())
-	{
-		for (TActorIterator<AActor> It(World); It; ++It)
-		{
-			if (It->GetClass()->GetName() == ScheduleClass)
-			{
-				++ScheduleActors;
-			}
-			if (S.bScheduleAnimationSupport && S.ScheduleActorTags.ContainsByPredicate([&It](const FName& Tag) { return It->ActorHasTag(Tag); }))
-			{
-				++TaggedActors;
-			}
-		}
-	}
-	// Schedule checks only apply to models that use schedule materials, so other models get no schedule warnings.
-	Result.Counters.Add(TEXT("ScheduleMaterials"), ScheduleMaterials);
-	if (S.bScheduleAnimationSupport)
-	{
-		Result.Counters.Add(TEXT("ScheduleActors"), ScheduleActors);
-		Result.Counters.Add(TEXT("ScheduleTaggedActors"), TaggedActors);
-		if (ScheduleMaterials > 0 && OwnSceneActors > 0 && ScheduleActors == 0)
-		{
-			AddWarning(Context.Warnings, FString::Printf(TEXT("%d materials use schedule animation, but there is no %s actor in the level. The importer drops it when the schedule plugin is not enabled in this project; enable that plugin and import again"),
-				ScheduleMaterials, *ScheduleClass));
-		}
-	}
-	else if (ScheduleActors > 0 || ScheduleMaterials > 0)
-	{
-		AddWarning(Context.Warnings, TEXT("This model uses schedule animation, but Schedule Animation Support is off. Turn it on for the next import if the schedule should still play"));
-	}
-
-	if (LevelActors > LargeLevelActorCount)
-	{
-		AddWarning(Context.Warnings, FString::Printf(TEXT("The level has %d actors. Levels this large are slow to save and load and can reach engine size limits; consider exporting the model in parts"), LevelActors));
-	}
-
-	if (OwnSceneActors == 0)
-	{
-		AddWarning(Context.Warnings, TEXT("The open level has no Datasmith scene actor for this model; level checks were skipped"));
-	}
-	else if (OwnSceneActors > 1)
-	{
-		AddWarning(Context.Warnings, FString::Printf(TEXT("The open level has %d scene actors for this model; expected 1"), OwnSceneActors));
-	}
-
-	AddListWarning(Context.Warnings, TEXT("meshes with Nanite off"), NaniteOff);
-	AddListWarning(Context.Warnings, TEXT("meshes still with simple collision shapes"), SimpleLeft);
-	AddListWarning(Context.Warnings, TEXT("materials still translucent"), Translucent);
-	AddListWarning(Context.Warnings, TEXT("material instances are translucent through a parent material outside the model folder, which is not converted"), ExternalTranslucent);
-	AddListWarning(Context.Warnings, TEXT("parent materials outside the model folder are not set Used With Nanite. The editor sets it the first time they draw, but a packaged build can show the default material until the parent is saved with it"), ExternalNoNanite);
-	AddListWarning(Context.Warnings, TEXT("parent materials outside the model folder are used by instanced actors but are not set Used With Instanced Static Meshes. A packaged build can show the default material on those actors until the parent is saved with it"),
-		MCAssess::FindOutsideParentsWithoutInstancedUsage(Context.Folder));
-	AddListWarning(Context.Warnings, TEXT("textures still over the size cap"), OverCap);
-	AddListWarning(Context.Warnings, FString::Printf(TEXT("meshes have over %lld triangles; very large meshes are slow to build and save"), LargeMeshTriangles), HugeMeshes);
-	AddListWarning(Context.Warnings, TEXT("meshes are over 100 km across, which usually means stray geometry far from the model"), FarMeshes);
-
-	Result.Counters.Add(TEXT("LevelActors"), LevelActors);
-	Result.Counters.Add(TEXT("SceneActors"), SceneActors);
-	Result.Counters.Add(TEXT("ModelMeshActors"), MeshActors);
-	Result.Counters.Add(TEXT("Meshes"), Meshes.Num());
-	Result.Counters.Add(TEXT("Materials"), Materials.Num());
-	Result.Counters.Add(TEXT("MaterialInstances"), InstanceCount);
-	Result.Counters.Add(TEXT("Textures"), Textures.Num());
-	Result.Counters.Add(TEXT("NaniteOff"), NaniteOff.Num());
-	Result.Counters.Add(TEXT("SimpleCollisionLeft"), SimpleLeft.Num());
-	Result.Counters.Add(TEXT("Translucent"), Translucent.Num());
-	Result.Counters.Add(TEXT("TexturesOverCap"), OverCap.Num());
-	Result.Counters.Add(TEXT("ExternalTranslucentInstances"), ExternalTranslucent.Num());
-	Result.Counters.Add(TEXT("ExternalParentsWithoutNanite"), ExternalNoNanite.Num());
-	Result.Bounds = Bounds;
-
-	if (S.bScheduleAnimationSupport && (ScheduleMaterials > 0 || ScheduleActors > 0))
-	{
-		const UMaterialFunctionInterface* Function = nullptr;
-		for (UMaterial* Material : Materials)
-		{
-			if (const UMaterialExpressionMaterialFunctionCall* Call = MCSchedule::FindCall(Material, S))
-			{
-				Function = Call->MaterialFunction;
-				break;
-			}
-		}
-		Result.Notes.Add(MCSchedule::FindPlugin(S, Function).Describe());
-	}
-	if (S.bAssessInstancing && OwnSceneActors > 0)
-	{
-		const FMCAssessment Assessment = MCAssess::Run(Context.Folder, S);
-		Result.Notes.Append(Assessment.Lines);
-		Result.Counters.Append(Assessment.Counters);
-	}
-
-	Stage.Total = Meshes.Num() + Materials.Num() + InstanceCount + Textures.Num();
-	Stage.Detail = FString::Printf(TEXT("%d meshes, %d materials, %d instances, %d textures, %d mesh actors"),
-		Meshes.Num(), Materials.Num(), InstanceCount, Textures.Num(), MeshActors);
-	if (Bounds.IsValid)
-	{
-		const FVector Size = Bounds.GetSize() / 100.0;
-		Stage.Detail += FString::Printf(TEXT(", %.1f x %.1f x %.1f m"), Size.X, Size.Y, Size.Z);
-	}
-}
-
-void CheckSelfContained(const FString& Folder, TArray<FString>& Warnings)
-{
-	IAssetRegistry& AssetRegistry = MCModels::Registry();
-	AssetRegistry.ScanPathsSynchronous({ Folder }, /*bForceRescan*/ true);
-
-	FARFilter Filter;
-	Filter.PackagePaths.Add(FName(*Folder));
-	Filter.bRecursivePaths = true;
-	TArray<FAssetData> Assets;
-	AssetRegistry.GetAssets(Filter, Assets);
-
-	TSet<FName> Seen;
-	TArray<FString> Offenders;
-	for (const FAssetData& Asset : Assets)
-	{
-		if (Seen.Contains(Asset.PackageName))
-		{
-			continue;
-		}
-		Seen.Add(Asset.PackageName);
-
-		TArray<FName> Dependencies;
-		AssetRegistry.GetDependencies(Asset.PackageName, Dependencies, UE::AssetRegistry::EDependencyCategory::Package);
-		for (const FName& Dependency : Dependencies)
-		{
-			if (Dependency.ToString().StartsWith(TEXT("/Game/")))
-			{
-				Offenders.Add(FString::Printf(TEXT("%s -> %s"), *Asset.PackageName.ToString(), *Dependency.ToString()));
-			}
-		}
-	}
-	AddListWarning(Warnings, TEXT("references to project content, so the folder cannot be copied on its own"), Offenders);
 }
 }
 

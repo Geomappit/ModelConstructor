@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Fonts/SlateFontInfo.h"
 #include "Misc/Attribute.h"
+#include "MCTypes.h"
 #include "Styling/SlateColor.h"
 #include "Widgets/SWidget.h"
 
@@ -16,6 +17,11 @@ namespace MCFields
 
 	/** Space between the boxes on a page. */
 	constexpr float Gap = 8.f;
+
+	/** The smallest a splitter lets a panel get, so dragging the bar cannot hide one. */
+	constexpr float MinSidePanelWidth = 220.f;
+	constexpr float MinMainPanelWidth = 360.f;
+	constexpr float MinResultPanelHeight = 90.f;
 
 	FSlateFontInfo TitleFont();
 	FSlateFontInfo HeadingFont();
@@ -48,6 +54,9 @@ namespace MCFields
 
 	/** Text on a rounded, tinted background. */
 	TSharedRef<SWidget> Pill(TAttribute<FText> Text, TAttribute<FSlateColor> Background);
+
+	/** A row with a label and the drop-down that chooses how translucent materials are drawn. */
+	TSharedRef<SWidget> TranslucentRow(TAttribute<EMCTranslucentHandling> Value, TFunction<void(EMCTranslucentHandling)> OnChanged);
 
 	/** A row with a label, a text box and a browse button. */
 	TSharedRef<SWidget> PathRow(const FText& Label, TAttribute<FText> Value, TFunction<void(const FString&)> OnCommitted, TFunction<void()> OnBrowse, TAttribute<bool> IsEnabled = true);

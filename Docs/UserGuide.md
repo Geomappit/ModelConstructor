@@ -26,12 +26,12 @@ The tool has four pages, left to right:
 
 A template holds the settings that decide how a model is processed: import options, Nanite, collision, textures and materials. It can also set the destination folder. Every import uses a template exactly as it is saved on the Settings page.
 
-| Template | Collision | Translucent materials | Schedule materials | CPU access |
-|---|---|---|---|---|
-| Datasmith Model | Simple Box: one box per mesh | Kept translucent | Not handled | Off |
-| Datasmith Model with Collision | Complex: traces hit the real surface | Kept translucent | Not handled | Off |
-| Twin Sync Model | Simple Box: one box per mesh | Kept, the schedule function supplies the dither | Keep animating, opacity outputs connected | Off |
-| Twin Sync Model with Collision | Complex: traces hit the real surface | Kept, the schedule function supplies the dither | Keep animating, opacity outputs connected | On |
+| Template | Collision | Schedule materials | CPU access |
+|---|---|---|---|
+| Datasmith Model | Simple Box: one box per mesh | Not handled | Off |
+| Datasmith Model with Collision | Complex: traces hit the real surface | Not handled | Off |
+| Twin Sync Model | Simple Box: one box per mesh | Keep animating, opacity outputs connected | Off |
+| Twin Sync Model with Collision | Complex: traces hit the real surface | Keep animating, opacity outputs connected | On |
 
 The Twin Sync templates are for models from [Twin Sync Studio](https://graphl.tech/twin-sync-studio/) that play a construction schedule.
 
@@ -69,8 +69,9 @@ The Twin Sync templates are for models from [Twin Sync Studio](https://graphl.te
 2. **Source file:** pick a `.udatasmith` file.
 3. **Destination:** the content folder that holds your models, for example `/Game/Models`.
 4. **Model name** (optional): tick it and type a name to use instead of the file name. The folder uses the name with spaces and symbols replaced by underscores.
-5. Check the line above the **Import** button. It shows the folder the import will create, or why it can't run.
-6. Press **Import**. A progress window shows each stage, and you can cancel it.
+5. **Translucent:** how glass is drawn. See [Translucent materials](#translucent-materials). The choice is kept for the next import and is not part of the template.
+6. Check the line above the **Import** button. It shows the folder the import will create, or why it can't run.
+7. Press **Import**. A progress window shows each stage, and you can cancel it.
 
 When the import finishes, the stage table shows what each stage did and the warnings box under it lists anything worth checking. Collision Mode None is a choice, so the meshes it affects are only counted in the Output Log, not listed as warnings.
 
@@ -86,7 +87,7 @@ When the import finishes, the stage table shows what each stage did and the warn
 | Finish import builds | Waits for the import's builds, clears its undo history and frees memory. The detail says what it waited on, such as distance fields |
 | Meshes | One pass per mesh: collision, Nanite and build settings, then one rebuild in batches |
 | Texture | Caps texture size and sets virtual texture streaming, in batches |
-| Material | Connects the schedule function's opacity outputs, optionally converts translucent materials to masked with a dither, sets the Nanite and instanced mesh flags and matches sampler types to the textures, in batches |
+| Material | Connects the schedule function's opacity outputs, makes masked copies of translucent materials when Masked is chosen, sets the Nanite and instanced mesh flags and matches sampler types to the textures, in batches |
 | Finish pass builds | Waits for the last mesh, texture, distance field, mesh card and shader builds, and says how long each took |
 | Report | Counts assets and actors and adds warnings |
 | Save | Saves the model folder in batches, then the scene, then the level once |
@@ -113,7 +114,7 @@ Schedule Animation Support only acts when a material calls the schedule animatio
 
 **Connect Schedule Opacity Outputs** acts when the schedule function has an Opacity Mask output. Its Opacity output is connected to the material's Opacity and its Opacity Mask output to the material's Opacity Mask, where those inputs are free. The material then works as a translucent material and as a masked, dithered one, and no separate dither node is added. A material whose Opacity Mask is already driven by something else is left alone and listed. The report names the schedule plugin, its version and whether its function has the output.
 
-With the dither option off, a material that is still translucent stays translucent and the report lists it. Nanite does not draw translucent materials, so set such a material to Masked, or turn the dither option on in a copy of the template.
+A schedule function without an Opacity Mask output gets a dither node on its Opacity output when **Translucent** is set to Masked.
 
 ### Instancing assessment
 
@@ -123,9 +124,23 @@ With the dither option off, a material that is still translucent stays transluce
 
 - **Max Texture Size** caps only textures whose source is larger. 0 turns the cap off.
 - **Virtual Texture Streaming** is off by default. It helps when a model has many large textures, such as 4K to 8K or UDIM sets, and does little for typical building models with a few textures at 2048 or less. A virtual texture needs a virtual sampler in every material that uses it, so the pass switches textures and the samplers in the model's own materials together. Textures that a material outside the model folder also uses are left as they are and listed. The project needs virtual textures turned on.
-- **Convert Translucent To Masked With Dither** only changes materials in the model folder. Material instances whose parent material is outside the folder, such as shared library materials, are listed in the report if they are still translucent.
 - **Set Used With Instanced Static Meshes** marks the model's materials that an instanced actor uses, so packaged builds draw them. Parent materials outside the folder are listed instead.
 - **Set Used With Nanite** marks the model's materials so packaged builds draw them on Nanite meshes. Parent materials outside the folder are not changed; the report lists any that are missing the flag.
+
+### Translucent materials
+
+Nanite draws opaque and masked materials only. **Translucent** on the Import page and in the Re-import section chooses what happens to glass and other translucent materials. It is recorded with the model.
+
+| Choice | What the import does | Use it when |
+|---|---|---|
+| **True translucency** (default) | Leaves every mesh that uses a translucent material off Nanite, so the engine draws it in full as glass. Every other mesh uses Nanite. Materials are not changed. | Glass should look like glass. Right for most models. |
+| **Masked (dithered, on Nanite)** | Keeps every mesh on Nanite. Each translucent material and instance gets a masked copy named `<Material>_Dithered` beside it, set as its Nanite Override Material. The original stays translucent. | The model has a lot of glass geometry, or glass shares meshes with large opaque parts, and frame rate matters more than clean glass. |
+
+- With true translucency, a mesh that mixes glass and opaque parts is off Nanite as a whole. The report counts those meshes.
+- A masked copy of an instance is a child of that instance, so it follows later changes to the instance's values.
+- A parent material outside the model folder is never edited. Its instances get a masked copy only when the parent has a masked Nanite Override Material; the copy is made from that override with the instance's values. Otherwise the report lists the instance.
+- Masked copies are part of the model: Remove deletes them, and a re-import makes them again. Copies left from an earlier run with the other choice are not used and can stay.
+- A model converted in place by version 1.1.0 or earlier keeps its masked materials until it is re-imported.
 
 ### Import times
 
@@ -160,7 +175,8 @@ Re-import replaces a model with a fresh import of its source, in the same folder
 1. Select the model in Model Manager and press **Re-import...**. The re-import section opens under the details.
 2. **Source file:** defaults to the recorded file. Pick another file if it moved.
 3. **Settings:** by default the settings recorded at the last import. You can choose a template instead. The line under it says what they do. The General settings always come from your current ones.
-4. Check the line above **Re-import...** in the section: it names the folder that will be replaced, or why it can't run. Press it. The window shows what will be deleted. Press **Re-import** in the window to go ahead, or **Cancel**.
+4. **Translucent:** starts on the choice the model was last imported with. Change it to switch the model between true translucency and masked glass.
+5. Check the line above **Re-import...** in the section: it names the folder that will be replaced, or why it can't run. Press it. The window shows what will be deleted. Press **Re-import** in the window to go ahead, or **Cancel**.
 
 To change one setting for a re-import, use **More > Save import settings as template...**, change it on the Settings page, then choose that template under Settings.
 

@@ -397,7 +397,7 @@ FMCAssessment Run(const FString& Folder, const UMCSettings& Settings)
 		}
 		if (Settings.bEnableNanite)
 		{
-			L.Add(TEXT("Nanite does not draw translucent materials, so on a Nanite mesh these parts show the default material until the material is masked or the mesh is split."));
+			L.Add(TEXT("Nanite does not draw translucent materials. With True translucency these meshes are left off Nanite and draw in full, opaque parts included. With Masked they stay on Nanite and draw with a masked, dithered copy of the material."));
 		}
 	}
 	if (UnknownMeshes > 0)

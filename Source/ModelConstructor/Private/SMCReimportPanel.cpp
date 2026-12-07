@@ -62,6 +62,12 @@ void SMCReimportPanel::Construct(const FArguments& InArgs)
 			.AutoWrapText(true)
 			.ColorAndOpacity(FSlateColor::UseSubduedForeground())
 			.Text_Lambda([this]() { return SummaryText; })
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 2.f)
+		[
+			MCFields::TranslucentRow(
+				TAttribute<EMCTranslucentHandling>::CreateLambda([this]() { return Handling; }),
+				[this](EMCTranslucentHandling Value) { Handling = Value; })
 		];
 
 	const TSharedRef<SWidget> Heading = SNew(SHorizontalBox)
@@ -227,6 +233,11 @@ void SMCReimportPanel::SetModel(const TSharedPtr<FMCSceneEntry>& Item)
 	{
 		SourcePath = Item.IsValid() ? Item->SourceFile : FString();
 		Option = DefaultOption();
+
+		// Starts on what the model was last built with; a model with no record starts on the Import page's choice.
+		TStrongObjectPtr<UMCSettings> Recorded(NewObject<UMCSettings>(GetTransientPackage(), NAME_None, RF_Transient));
+		Handling = Item.IsValid() && MCTemplates::ApplyRecorded(Item->ScenePath, *Recorded)
+			? Recorded->TranslucentHandling : GetDefault<UMCSettings>()->TranslucentHandling;
 	}
 	if (OptionCombo.IsValid())
 	{
@@ -316,6 +327,7 @@ FReply SMCReimportPanel::OnReimport()
 	Extra.Add(TEXT("Actors you added to the model level yourself are lost."));
 	Extra.Add(FString::Printf(TEXT("Source: %s"), *SourcePath));
 	Extra.Add(FString::Printf(TEXT("Settings: %s"), *OptionLabel(Option).ToString()));
+	Extra.Add(FString::Printf(TEXT("Translucent materials: %s"), *StaticEnum<EMCTranslucentHandling>()->GetDisplayNameTextByValue(static_cast<int64>(Handling)).ToString()));
 
 	const FText Heading = FText::Format(LOCTEXT("ReimportConfirmHeading", "Re-import {0}?"), FText::FromString(Current->DisplayName));
 	if (!MCDialogs::ConfirmPlan(Plan, LOCTEXT("ReimportTitle", "Re-import model"), Heading, LOCTEXT("ReimportAccept", "Re-import"), Extra))
@@ -336,6 +348,7 @@ FReply SMCReimportPanel::OnReimport()
 		Job->TemplateName = Template->Name;
 	}
 	Job->SourceFile.FilePath = SourcePath;
+	Job->TranslucentHandling = Handling;
 
 	const FMCImportResult Result = UMCLibrary::ReimportModel(ScenePath, Plan.Fingerprint, Job.Get());
 	RunResult->ShowResult(Result);

@@ -4,6 +4,7 @@
 #include "MCLogos.h"
 #include "MCSettings.h"
 #include "MCTemplates.h"
+#include "SMCFields.h"
 #include "UObject/UnrealType.h"
 #include "HAL/PlatformProcess.h"
 #include "Styling/AppStyle.h"
@@ -143,17 +144,19 @@ void SMCGuidePage::Construct(const FArguments& InArgs)
 	[
 		SNew(SSplitter)
 		.Orientation(Orient_Horizontal)
-		+ SSplitter::Slot().Value(0.24f)
+		+ SSplitter::Slot().Value(0.24f).MinSize(MCFields::MinSidePanelWidth)
 		[
 			BuildSidebar()
 		]
-		+ SSplitter::Slot().Value(0.76f)
+		+ SSplitter::Slot().Value(0.76f).MinSize(MCFields::MinMainPanelWidth)
 		[
 			SAssignNew(ContentScroll, SScrollBox)
-			+ SScrollBox::Slot().HAlign(HAlign_Left).Padding(FMargin(20.f, 12.f, 20.f, 24.f))
+			+ SScrollBox::Slot().Padding(FMargin(20.f, 12.f, 20.f, 24.f))
 			[
-				SNew(SBox)
-				.MaxDesiredWidth(ContentMaxWidth)
+				// A filled slot with a width cap. Left-aligning the content would size it to its own
+				// wrapped text, which stays narrow after the page has been narrow once.
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).MaxWidth(ContentMaxWidth)
 				[
 					Content.ToSharedRef()
 				]
@@ -363,6 +366,7 @@ void SMCGuidePage::AddImportSection()
 			{ LOCTEXT("ImpSource", "Source file"), LOCTEXT("ImpSourceBody", "The .udatasmith file exported from your design tool.") },
 			{ LOCTEXT("ImpDestination", "Destination"), LOCTEXT("ImpDestinationBody", "The content folder that holds your models, for example /Game/Models. Each model gets its own folder inside it. Some templates set it for you.") },
 			{ LOCTEXT("ImpName", "Model name"), LOCTEXT("ImpNameBody", "Tick it to use your own name instead of the file name. Spaces and symbols become underscores in the folder name. Model Manager shows the name as you typed it.") },
+			{ LOCTEXT("ImpTranslucent", "Translucent"), LOCTEXT("ImpTranslucentBody", "How glass and other translucent materials are drawn. True translucency leaves the meshes that use them off Nanite so they draw as glass. Masked keeps every mesh on Nanite and gives each translucent material a masked, dithered copy set as its Nanite Override Material. The choice is recorded with the model, is not part of the template, and can be changed in the Re-import section.") },
 			{ LOCTEXT("ImpRun", "Import"), LOCTEXT("ImpRunBody", "The line above it shows the folder the model goes into, or why it can't import yet. A progress window shows each stage and has a Cancel button.") },
 			{ LOCTEXT("ImpResult", "Results"), LOCTEXT("ImpResultBody", "One row per stage: what changed, what was already correct, and how long it took. Warnings list anything worth checking, such as meshes over the collision limit.") },
 		})
@@ -384,9 +388,9 @@ void SMCGuidePage::AddSettingsPageSection()
 	Content->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 	[
 		Terms({
-			{ LOCTEXT("TplDatasmith", "Datasmith Model"), LOCTEXT("TplDatasmithBody", "Any Datasmith model. One collision box per mesh, translucent materials kept as they are, no schedule handling.") },
+			{ LOCTEXT("TplDatasmith", "Datasmith Model"), LOCTEXT("TplDatasmithBody", "Any Datasmith model. One collision box per mesh, no schedule handling.") },
 			{ LOCTEXT("TplDatasmithCollision", "Datasmith Model with Collision"), LOCTEXT("TplDatasmithCollisionBody", "As Datasmith Model, but collision on the real surface instead of boxes, so traces and characters hit walls and floors. Builds slower and uses more memory.") },
-			{ LOCTEXT("TplSchedule", "Twin Sync Model"), LOCTEXT("TplScheduleBody", "Models from Twin Sync Studio that play a construction schedule. Schedule materials keep showing and hiding elements, with the schedule function's Opacity and Opacity Mask outputs connected to the material, so the function supplies the dither and no dither node is added. One collision box per mesh.") },
+			{ LOCTEXT("TplSchedule", "Twin Sync Model"), LOCTEXT("TplScheduleBody", "Models from Twin Sync Studio that play a construction schedule. Schedule materials keep showing and hiding elements, with the schedule function's Opacity and Opacity Mask outputs connected to the material, so they work with either choice for translucent materials. One collision box per mesh.") },
 			{ LOCTEXT("TplScheduleCollision", "Twin Sync Model with Collision"), LOCTEXT("TplScheduleCollisionBody", "As Twin Sync Model, but collision on the real surface instead of boxes, and CPU access for runtime code that reads vertices. Uses more memory.") },
 			{ LOCTEXT("TplGeneral", "General"), LOCTEXT("TplGeneralBody", "Not a template. The folder, level, run and batch options used for every import, whichever template you choose. Saved for you only.") },
 		})

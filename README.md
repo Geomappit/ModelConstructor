@@ -49,7 +49,7 @@ Imported models don't need this plugin. You can share, package or ship them with
 | **Nanite ready** | Turns on Nanite for every mesh and sets the build settings in one pass, with no Dataprep recipe to maintain |
 | **Templates** | Four built-in templates cover common cases. Duplicate one to make your own, and commit it so your team imports the same way |
 | **Collision** | One box per mesh for light models, or collision on the real surface for walkthroughs and measuring |
-| **Materials and textures** | Caps texture size, optionally turns glass into a dithered mask that Nanite can draw, and marks materials for Nanite and for instanced meshes so packaged builds show them |
+| **Materials and textures** | Caps texture size, keeps glass translucent or gives it a dithered masked copy that Nanite can draw, and marks materials for Nanite and for instanced meshes so packaged builds show them |
 | **Large models** | Works in batches and waits for each one, so memory stays steady on models with tens of thousands of actors |
 | **Model Manager** | Lists every model under your own categories, with its source file, template and level, flags a source file that is newer than the import, and assesses how much of a model could be instanced |
 | **Re-import and remove** | Replace a model with a fresh import at the same paths, or delete it and only the assets its import made |
@@ -119,12 +119,19 @@ The tool has four pages:
 
 A template holds the import, Nanite, collision, texture and material settings, and can also set the destination folder.
 
-| Template | Use it for | Collision | Translucent materials | Schedule materials |
-|---|---|---|---|---|
-| **Datasmith Model** | Design review, flythroughs, stills, clicking objects for details | One box per mesh | Kept as they are | Not handled |
-| **Datasmith Model with Collision** | Walkthroughs and measuring against the real surface | Real surface | Kept as they are | Not handled |
-| **Twin Sync Model** | Construction schedule playback | One box per mesh | Kept, the schedule function supplies the dither | Keep animating, opacity outputs connected |
-| **Twin Sync Model with Collision** | Schedule playback with walkthroughs or measuring | Real surface, plus CPU access | Kept, the schedule function supplies the dither | Keep animating, opacity outputs connected |
+| Template | Use it for | Collision | Schedule materials |
+|---|---|---|---|
+| **Datasmith Model** | Design review, flythroughs, stills, clicking objects for details | One box per mesh | Not handled |
+| **Datasmith Model with Collision** | Walkthroughs and measuring against the real surface | Real surface | Not handled |
+| **Twin Sync Model** | Construction schedule playback | One box per mesh | Keep animating, opacity outputs connected |
+| **Twin Sync Model with Collision** | Schedule playback with walkthroughs or measuring | Real surface, plus CPU access | Keep animating, opacity outputs connected |
+
+Translucent materials are not part of a template. **Translucent** on the Import page and in the Re-import section chooses how glass is drawn:
+
+| Choice | Glass | Nanite |
+|---|---|---|
+| **True translucency** (default) | Stays a translucent material | Off on meshes that use a translucent material, on for the rest |
+| **Masked (dithered, on Nanite)** | Drawn with a masked, dithered copy of the material | On for every mesh |
 
 - Built-in templates can't be changed. Select one on the **Settings** page and press **Duplicate** to make your own.
 - Project templates are text files in `Config/ModelConstructor/Templates`. Commit that folder so everyone on the project imports the same way.
@@ -164,7 +171,7 @@ Every setting is explained on the Guide page and in [the user guide](Docs/UserGu
 | Finish import builds | Waits for the import's builds and frees memory |
 | Meshes | Collision, Nanite and build settings, then one rebuild per mesh, in batches |
 | Texture | Caps texture size and sets virtual texture streaming, in batches |
-| Material | Converts translucent materials, sets the Nanite flag and matches sampler types, in batches |
+| Material | Makes masked copies of translucent materials when Masked is chosen, sets the Nanite flag and matches sampler types, in batches |
 | Finish pass builds | Waits for the last builds and says what it waited on, such as distance fields or shaders |
 | Report | Counts assets and actors and adds warnings |
 | Save | Saves the model folder in batches, then the scene and level |
@@ -194,7 +201,7 @@ Both work on models imported with Model Constructor into their own level.
 The Twin Sync templates are for models from [Twin Sync Studio](https://graphl.tech/twin-sync-studio/) that play a construction schedule:
 
 - Materials that call the schedule animation function keep showing and hiding elements as the schedule plays.
-- When the schedule function has an Opacity Mask output, its Opacity output is connected to the material's Opacity and its Opacity Mask output to the material's Opacity Mask. The material then works as translucent and as masked with a dither, and no separate dither node is added. Convert Translucent To Masked With Dither is off in these templates; turn it on in a copy for models whose function has no Opacity Mask output.
+- When the schedule function has an Opacity Mask output, its Opacity output is connected to the material's Opacity and its Opacity Mask output to the material's Opacity Mask. The material then works as translucent and as masked with a dither, and no separate dither node is added. A function without an Opacity Mask output gets a dither node when Translucent is set to Masked.
 - The report names the schedule plugin and its version, and says whether its function has the Opacity Mask output.
 - The report includes an instancing assessment: how many actors repeat a mesh, and whether exporting with instancing on is worth it. Model Constructor does not instance actors itself.
 - If schedule materials are found but the schedule actor did not come in, the report says so. That usually means the schedule plugin is not enabled in the project.
