@@ -76,21 +76,23 @@ namespace
 		}
 		void* Value = Property->ContainerPtrToValuePtr<void>(Owner);
 		const FBoolProperty* Enable = FindFProperty<FBoolProperty>(Property->Struct, TEXT("bEnableOverride"));
-		const FObjectPropertyBase* Reference = FindFProperty<FObjectPropertyBase>(Property->Struct, TEXT("OverrideMaterialRef"));
-		const FObjectPropertyBase* Resolved = FindFProperty<FObjectPropertyBase>(Property->Struct, TEXT("OverrideMaterial"));
-		if (!Enable || (!Reference && !Resolved))
+		// The editor reads the override from the editor field and saves that one; the plain field is the cooked copy.
+		const FObjectPropertyBase* EditorValue = FindFProperty<FObjectPropertyBase>(Property->Struct, TEXT("OverrideMaterialEditor"));
+		const FObjectPropertyBase* CookedValue = FindFProperty<FObjectPropertyBase>(Property->Struct, TEXT("OverrideMaterial"));
+		if (!Enable || !EditorValue)
 		{
 			return false;
 		}
 		Enable->SetPropertyValue_InContainer(Value, true);
-		// The reference is what is saved; the resolved pointer is what draws until the asset is next loaded.
-		if (Reference)
+		EditorValue->SetObjectPropertyValue_InContainer(Value, OverrideMaterial);
+		if (CookedValue)
 		{
-			Reference->SetObjectPropertyValue_InContainer(Value, OverrideMaterial);
+			CookedValue->SetObjectPropertyValue_InContainer(Value, OverrideMaterial);
 		}
-		if (Resolved)
+		// Read back through the engine, so a field that does not take effect is reported instead of passing silently.
+		if (Owner->GetNaniteOverride(TMicRecursionGuard()) != OverrideMaterial)
 		{
-			Resolved->SetObjectPropertyValue_InContainer(Value, OverrideMaterial);
+			return false;
 		}
 		return true;
 	}

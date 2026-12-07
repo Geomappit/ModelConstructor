@@ -12,8 +12,10 @@
 #include "ContentBrowserModule.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "HAL/PlatformProcess.h"
 #include "IContentBrowserSingleton.h"
 #include "Misc/MessageDialog.h"
+#include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
@@ -53,7 +55,7 @@ TSharedRef<SWidget> SMCModelManager::MakeMoreMenu()
 
 TSharedRef<SWidget> SMCModelManager::BuildCategoryRow()
 {
-	auto Category = [this]() { const FEntry Item = Selected(); return Item.IsValid() ? Item->Category : FString(); };
+	auto Category = [this]() { const FEntry Item = Selected(); return Item.IsValid() ? MCModelList::GroupOf(*Item) : FString(); };
 	return SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
 		[
@@ -65,12 +67,13 @@ TSharedRef<SWidget> SMCModelManager::BuildCategoryRow()
 		[
 			SNew(SComboButton)
 			.ToolTipText(LOCTEXT("CategoryTip", "A label of your own that groups the model list. Pick one or type a new one. It is stored on the scene asset and changes nothing else."))
+			.IsEnabled_Lambda([this]() { const FEntry Item = Selected(); return Item.IsValid() && !Item->ImportId.IsEmpty(); })
 			.OnGetMenuContent(this, &SMCModelManager::MakeCategoryMenu)
 			.ButtonContent()
 			[
 				MCFields::Pill(
-					TAttribute<FText>::CreateLambda([Category]() { const FString Name = Category(); return Name.IsEmpty() ? LOCTEXT("CategoryNone", "Set a category") : FText::FromString(Name); }),
-					TAttribute<FSlateColor>::CreateLambda([Category]() { return FSlateColor(MCFields::CategoryColor(Category())); }))
+					TAttribute<FText>::CreateLambda([Category]() { const FString Name = Category(); return Name.IsEmpty() ? LOCTEXT("CategoryNone", "Set a category") : MCModelList::GroupLabel(Name); }),
+					TAttribute<FSlateColor>::CreateLambda([Category]() { return FSlateColor(MCModelList::GroupColor(Category())); }))
 			]
 		];
 }
@@ -207,6 +210,24 @@ void SMCModelManager::OnShowInContentBrowser()
 		FContentBrowserModule& ContentBrowser = FModuleManager::LoadModuleChecked<FContentBrowserModule>(TEXT("ContentBrowser"));
 		ContentBrowser.Get().SyncBrowserToFolders({ Item->Folder });
 	}
+}
+
+bool SMCModelManager::CanShowSource() const
+{
+	const FEntry Item = Selected();
+	return Item.IsValid() && !Item->SourceFile.IsEmpty() && FPaths::DirectoryExists(FPaths::GetPath(Item->SourceFile));
+}
+
+void SMCModelManager::OnShowSource()
+{
+	const FEntry Item = Selected();
+	if (!Item.IsValid() || Item->SourceFile.IsEmpty())
+	{
+		return;
+	}
+	// With the file there the file browser opens on it; when it has moved, its folder is still the place to look.
+	const FString Target = FPaths::FileExists(Item->SourceFile) ? Item->SourceFile : FPaths::GetPath(Item->SourceFile);
+	FPlatformProcess::ExploreFolder(*FPaths::ConvertRelativePathToFull(Target));
 }
 
 void SMCModelManager::OnOpenLevel()

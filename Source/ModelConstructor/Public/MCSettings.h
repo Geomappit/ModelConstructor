@@ -29,7 +29,7 @@ public:
 #endif
 
 	/** Raised when a default changes between versions. UpgradeConfig applies the new defaults once. */
-	static constexpr int32 CurrentConfigVersion = 7;
+	static constexpr int32 CurrentConfigVersion = 8;
 
 	/** The template chosen on the Import page, or empty. */
 	UPROPERTY(Config, BlueprintReadWrite, Category = "Model")
@@ -50,11 +50,11 @@ public:
 	FFilePath SourceFile;
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Model", meta = (LongPackageName,
-		ToolTip = "Content folder that receives the model. Each import creates its own subfolder, named after the file or after Model name when set."))
+		ToolTip = "Content folder that receives the model. Each import creates its own subfolder, named after Model name, or after the file when Model name is off or empty."))
 	FDirectoryPath DestinationFolder;
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Model", meta = (InlineEditConditionToggle))
-	bool bUseCustomName = false;
+	bool bUseCustomName = true;
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Model", meta = (EditCondition = "bUseCustomName",
 		ToolTip = "Name for the model instead of the file name. Used for the folder, with spaces and symbols replaced, and shown as written in Model Manager."))

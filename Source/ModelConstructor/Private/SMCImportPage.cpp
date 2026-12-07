@@ -215,7 +215,7 @@ TSharedRef<SWidget> SMCImportPage::BuildNameRow()
 					Settings->SaveConfig();
 					RefreshState();
 				})
-				.ToolTipText(LOCTEXT("NameToggleTip", "Name the model yourself instead of using the file name."))
+				.ToolTipText(LOCTEXT("NameToggleTip", "Name the model yourself. Untick it, or leave the box empty, to use the file name."))
 				[
 					SNew(STextBlock).Text(LOCTEXT("NameLabel", "Model name"))
 				]
@@ -470,10 +470,11 @@ FReply SMCImportPage::OnImport()
 void SMCImportPage::SetSourceFile(const FString& Path)
 {
 	const FString Trimmed = Path.TrimStartAndEnd();
-	// A name typed for one model should not silently carry over to the next file.
+	// A name typed for one model should not silently carry over to the next file, so the box starts on the new file's name.
 	if (Trimmed != Settings->SourceFile.FilePath)
 	{
-		Settings->bUseCustomName = false;
+		Settings->bUseCustomName = true;
+		Settings->ModelName = FPaths::GetBaseFilename(Trimmed);
 	}
 	Settings->SourceFile.FilePath = Trimmed;
 	Settings->SaveConfig();

@@ -188,12 +188,6 @@ FString UMCLibrary::ResolveModelFolder(const UMCSettings* Settings, FString& Out
 		return FString();
 	}
 
-	if (S.bUseCustomName && S.ModelName.TrimStartAndEnd().IsEmpty())
-	{
-		OutError = TEXT("Enter a model name, or untick Model name to use the file name.");
-		return FString();
-	}
-
 	const FString Leaf = FolderNameFor(ModelDisplayName(S));
 	if (Leaf.IsEmpty())
 	{

@@ -68,7 +68,7 @@ The Twin Sync templates are for models from [Twin Sync Studio](https://graphl.te
 1. **Template:** choose one. The line under it says what it does. **Edit...** opens it on the Settings page.
 2. **Source file:** pick a `.udatasmith` file.
 3. **Destination:** the content folder that holds your models, for example `/Game/Models`.
-4. **Model name** (optional): tick it and type a name to use instead of the file name. The folder uses the name with spaces and symbols replaced by underscores.
+4. **Model name:** ticked by default and filled in from the file you pick. Change it to name the model yourself. Untick it, or leave it empty, to use the file name. The folder uses the name with spaces and symbols replaced by underscores.
 5. **Translucent:** how glass is drawn. See [Translucent materials](#translucent-materials). The choice is kept for the next import and is not part of the template.
 6. Check the line above the **Import** button. It shows the folder the import will create, or why it can't run.
 7. Press **Import**. A progress window shows each stage, and you can cancel it.
@@ -160,11 +160,14 @@ Lists every Datasmith scene in the project, with its name, the date it was last 
 | Re-import... | Opens the re-import section under the details |
 | Assess instancing... | Reports how much of the model could be instanced. Opens its level if needed and changes nothing |
 | Show in Content Browser | Opens the model folder |
+| Show source file | Opens the folder that holds the source file in the system file browser. Off when the source was not recorded or its folder is gone |
 | Remove... | Deletes the model. See below |
 | More > Copy scene path, Copy source path | Copies the scene asset's object path, or the file it was imported from |
 | More > Rename... | Changes the name shown for the model. No asset or folder is renamed |
 | More > Save import settings as template... | Makes a project template from the model's recorded settings and opens it on the Settings page |
 | Open level | Opens the selected level that uses the model |
+
+Datasmith scenes that were not imported with Model Constructor are listed under **Other imports**, at the bottom of the list with a near-black label. The group starts folded; click its heading to open it. These models can be viewed and assessed, but not re-imported, removed or given a category here.
 
 ![The Model Manager page, with the model list and the selected model's details](Images/model-manager.png)
 

@@ -274,8 +274,11 @@ void RunReport(const FContext& Context, FMCImportResult& Result, FMCStageResult&
 		}
 		else
 		{
-			Result.Notes.Add(FString::Printf(TEXT("Translucent materials: Masked. %d meshes that use a translucent material are on Nanite and draw with a masked, dithered copy of it, on %d components in the level. The translucent original is still used by anything off Nanite."),
-				MeshUse.Translucent.Num(), MeshUse.Components));
+			Result.Notes.Add(FString::Printf(TEXT("Translucent materials: Masked. %d meshes that use a translucent material are on Nanite, on %d components in the level. %s The translucent original is still used by anything off Nanite."),
+				MeshUse.Translucent.Num(), MeshUse.Components,
+				MeshUse.WithoutOverride.Num() == 0
+					? TEXT("Each of their translucent materials has a masked, dithered copy that Nanite draws.")
+					: *FString::Printf(TEXT("%d of their translucent materials have no masked copy and are listed in the warnings; the rest draw with a masked, dithered copy."), MeshUse.WithoutOverride.Num())));
 		}
 	}
 

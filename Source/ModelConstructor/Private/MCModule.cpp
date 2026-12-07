@@ -101,6 +101,11 @@ bool UMCSettings::UpgradeConfig()
 		GConfig->GetBool(*GetClass()->GetPathName(), TEXT("bConvertTranslucentToMaskedWithDither"), bDither, GetClass()->GetConfigName());
 		TranslucentHandling = bDither ? EMCTranslucentHandling::Dither : EMCTranslucentHandling::KeepTranslucent;
 	}
+	if (ConfigVersion < 8)
+	{
+		// Model name became on by default. An empty name still falls back to the file name.
+		bUseCustomName = true;
+	}
 	// Built-in templates were renamed; keep the Import page on the same one.
 	TemplateName = MCTemplates::CurrentName(TemplateName);
 	ConfigVersion = CurrentConfigVersion;
