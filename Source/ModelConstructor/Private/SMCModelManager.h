@@ -14,6 +14,15 @@ struct FSlateBrush;
 /** Checks on a model's source file, shared by the list and the details. */
 namespace MCModelList
 {
+	/** Group key for scenes that were not imported with this tool. The slashes keep it apart from any category a user types. */
+	inline const TCHAR* OtherImportsGroup = TEXT("/OtherImports/");
+
+	/** The heading a model is listed under: the built-in group for other imports, else its category. */
+	FString GroupOf(const FMCSceneEntry& Entry);
+
+	FText GroupLabel(const FString& Group);
+	FLinearColor GroupColor(const FString& Group);
+
 	/** True when the source file on disk is newer than the import. */
 	bool SourceChanged(const FMCSceneEntry& Entry);
 
@@ -79,6 +88,8 @@ private:
 
 	void OpenReimport();
 	void OnShowInContentBrowser();
+	bool CanShowSource() const;
+	void OnShowSource();
 	void OnOpenLevel();
 	void OnRename();
 	void OnRemove();
@@ -104,7 +115,8 @@ private:
 	TArray<FEntry> FilteredItems;
 	int32 ShownModels = 0;
 	TMap<FString, int32> GroupCounts;
-	TSet<FString> CollapsedGroups;
+	/** Other imports start folded: they are listed for reference, not managed here. */
+	TSet<FString> CollapsedGroups = { FString(MCModelList::OtherImportsGroup) };
 	/** The verdict of the last assessment of each scene in this editor session. */
 	TMap<FString, FString> Verdicts;
 	FDelegateHandle RegistryLoadedHandle;

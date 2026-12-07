@@ -10,6 +10,9 @@ Notable changes to Model Constructor, newest first. Version numbers follow [Sema
 - **Instances keep their own values:** a translucent instance gets its own masked copy, so glass with its own opacity no longer draws with its parent's value on Nanite. Parent materials outside the model folder are still never edited.
 - **Report:** states the choice and how many meshes it affected. Meshes off Nanite by choice are a note, not a warning. A parent outside the folder is checked through its Nanite Override Material, which removes two false warnings on Twin Sync models. The assessment no longer says translucent parts show the default material.
 - **Panels:** the bars between panels stop before a panel is hidden. Wrapped text widens again after a page has been narrow. Single-line labels end in an ellipsis when they do not fit.
+- **Model Manager:** a **Show source file** button opens the source file's folder in the system file browser. Scenes that were not imported with Model Constructor are grouped under **Other imports**, which starts folded. The button row wraps on a narrow panel.
+- **Model name** is ticked by default and filled in from the file you pick. An empty name uses the file name instead of stopping the import.
+- **Assessment:** the translucent geometry section gives triangle counts for the model and for its fully translucent meshes.
 - `UMCSettings` replaces `bConvertTranslucentToMaskedWithDither` with `TranslucentHandling`, so scripts that set the old property need the new one.
 - Saved settings and models recorded with the old option are read as Masked when it was on, and True translucency otherwise.
 

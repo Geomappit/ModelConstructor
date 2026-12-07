@@ -295,9 +295,12 @@ FMCAssessment Run(const FString& Folder, const UMCSettings& Settings)
 	int32 UnknownMeshes = 0;
 	int64 MixedOpaque = 0;
 	int64 MixedTranslucent = 0;
+	int64 FullyTranslucent = 0;
+	int64 ModelTriangles = 0;
 	for (const TPair<const UStaticMesh*, FMeshSplit>& Pair : Splits)
 	{
 		const FMeshSplit& Split = Pair.Value;
+		ModelTriangles += Split.Opaque + Split.Translucent;
 		if (!Split.bKnown)
 		{
 			++UnknownMeshes;
@@ -311,6 +314,7 @@ FMCAssessment Run(const FString& Folder, const UMCSettings& Settings)
 		else if (Split.Translucent > 0)
 		{
 			++TranslucentMeshes;
+			FullyTranslucent += Split.Translucent;
 		}
 	}
 
@@ -381,16 +385,24 @@ FMCAssessment Run(const FString& Folder, const UMCSettings& Settings)
 		L.Add(TEXT("To act on this, turn instancing on in the exporting application and export again, or merge the groups in the editor. Model Constructor does not instance actors itself."));
 	}
 
-	L.Add(TEXT("Translucent geometry. Triangle counts are approximate."));
+	L.Add(TEXT("Translucent geometry. Triangle counts are approximate and count each mesh once, however many components use it."));
+	L.Add(FString::Printf(TEXT("Meshes in the level: %s, with about %s triangles."), *Number(Splits.Num() - UnknownMeshes), *Number(ModelTriangles)));
 	if (MixedMeshes == 0 && TranslucentMeshes == 0)
 	{
 		L.Add(TEXT("No mesh in the level draws with a translucent material."));
 	}
 	else
 	{
-		L.Add(FString::Printf(TEXT("Mixed meshes, with opaque and translucent parts in one mesh: %s meshes on %s components, about %s opaque and %s translucent triangles."),
-			*Number(MixedMeshes), *Number(MixedComponents), *Number(MixedOpaque), *Number(MixedTranslucent)));
-		L.Add(FString::Printf(TEXT("Fully translucent meshes: %s meshes on %s components."), *Number(TranslucentMeshes), *Number(TranslucentComponents)));
+		if (MixedMeshes > 0)
+		{
+			L.Add(FString::Printf(TEXT("Mixed meshes, with opaque and translucent parts in one mesh: %s meshes on %s components, about %s opaque and %s translucent triangles."),
+				*Number(MixedMeshes), *Number(MixedComponents), *Number(MixedOpaque), *Number(MixedTranslucent)));
+		}
+		else
+		{
+			L.Add(TEXT("Mixed meshes, with opaque and translucent parts in one mesh: none."));
+		}
+		L.Add(FString::Printf(TEXT("Fully translucent meshes: %s meshes on %s components, about %s triangles."), *Number(TranslucentMeshes), *Number(TranslucentComponents), *Number(FullyTranslucent)));
 		if (MixedOnInstanced.Num() > 0)
 		{
 			L.Add(FString::Printf(TEXT("%s mixed meshes are on instanced components. Splitting those needs a matching instanced component for the translucent part."), *Number(MixedOnInstanced.Num())));

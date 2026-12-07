@@ -38,16 +38,31 @@ bool MCModelList::IsHeading(const FMCSceneEntry& Entry)
 	return Entry.ScenePath.IsEmpty();
 }
 
+FString MCModelList::GroupOf(const FMCSceneEntry& Entry)
+{
+	return Entry.ImportId.IsEmpty() ? FString(OtherImportsGroup) : Entry.Category;
+}
+
+FText MCModelList::GroupLabel(const FString& Group)
+{
+	if (Group == OtherImportsGroup)
+	{
+		return LOCTEXT("OtherImports", "Other imports");
+	}
+	return Group.IsEmpty() ? LOCTEXT("NoCategory", "No category") : FText::FromString(Group);
+}
+
+FLinearColor MCModelList::GroupColor(const FString& Group)
+{
+	// Near black, so it reads as apart from the grey of No category and from every category colour.
+	return Group == OtherImportsGroup ? FLinearColor(0.004f, 0.004f, 0.005f) : MCFields::CategoryColor(Group);
+}
+
 namespace
 {
 	const FName ColName(TEXT("Name"));
 	const FName ColUpdated(TEXT("Updated"));
 	const FName ColCategory(TEXT("Category"));
-
-	FText CategoryLabel(const FString& Category)
-	{
-		return Category.IsEmpty() ? LOCTEXT("NoCategory", "No category") : FText::FromString(Category);
-	}
 
 	/** The import or save date in local time. The entry holds UTC. */
 	FString FormatDate(const FDateTime& Time)
@@ -75,13 +90,14 @@ namespace
 			}
 			if (Column == ColCategory)
 			{
+				const FString Group = MCModelList::GroupOf(*Item);
 				return SNew(SBox)
 					.Padding(FMargin(4.f, 0.f))
 					.HAlign(HAlign_Left)
 					.VAlign(VAlign_Center)
-					.Visibility(Item->Category.IsEmpty() ? EVisibility::Hidden : EVisibility::Visible)
+					.Visibility(Group.IsEmpty() ? EVisibility::Hidden : EVisibility::Visible)
 					[
-						MCFields::Pill(FText::FromString(Item->Category), FSlateColor(MCFields::CategoryColor(Item->Category)))
+						MCFields::Pill(MCModelList::GroupLabel(Group), FSlateColor(MCModelList::GroupColor(Group)))
 					];
 			}
 			const FText Date = FText::FromString(FormatDate(Item->Time));
@@ -150,7 +166,9 @@ TSharedRef<ITableRow> SMCModelManager::MakeListRow(FEntry Item, const TSharedRef
 			SNew(SButton)
 			.ButtonStyle(&FAppStyle::Get(), "SimpleButton")
 			.ContentPadding(FMargin(2.f, 2.f))
-			.ToolTipText(LOCTEXT("GroupTip", "Show or hide the models in this category."))
+			.ToolTipText(Category == MCModelList::OtherImportsGroup
+				? LOCTEXT("GroupOtherTip", "Datasmith scenes that were not imported with Model Constructor. They are listed for reference and can't be re-imported or removed here.")
+				: LOCTEXT("GroupTip", "Show or hide the models in this category."))
 			.OnClicked_Lambda([this, Category]() { ToggleGroup(Category); return FReply::Handled(); })
 			[
 				SNew(SHorizontalBox)
@@ -163,7 +181,7 @@ TSharedRef<ITableRow> SMCModelManager::MakeListRow(FEntry Item, const TSharedRef
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					MCFields::Pill(CategoryLabel(Category), FSlateColor(MCFields::CategoryColor(Category)))
+					MCFields::Pill(MCModelList::GroupLabel(Category), FSlateColor(MCModelList::GroupColor(Category)))
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 				[
@@ -326,35 +344,39 @@ void SMCModelManager::ApplyFilter()
 	TArray<FEntry> Shown;
 	for (const FEntry& Item : AllItems)
 	{
-		if (Needle.IsEmpty() || Item->DisplayName.Contains(Needle) || Item->Category.Contains(Needle) || Item->Folder.Contains(Needle)
+		if (Needle.IsEmpty() || Item->DisplayName.Contains(Needle) || MCModelList::GroupLabel(MCModelList::GroupOf(*Item)).ToString().Contains(Needle) || Item->Folder.Contains(Needle)
 			|| Item->AssetName.Contains(Needle) || Item->ImportId.Contains(Needle))
 		{
 			Shown.Add(Item);
 		}
 	}
-	// Categories in name order with the models that have none last; models in name order inside each.
-	Shown.StableSort([](const FEntry& A, const FEntry& B)
+	// Categories in name order, then the models with none, then other imports; models in name order inside each.
+	auto Rank = [](const FString& Group) { return Group == MCModelList::OtherImportsGroup ? 2 : Group.IsEmpty() ? 1 : 0; };
+	Shown.StableSort([&Rank](const FEntry& A, const FEntry& B)
 	{
-		if (A->Category.IsEmpty() != B->Category.IsEmpty())
+		const FString GroupA = MCModelList::GroupOf(*A);
+		const FString GroupB = MCModelList::GroupOf(*B);
+		if (Rank(GroupA) != Rank(GroupB))
 		{
-			return B->Category.IsEmpty();
+			return Rank(GroupA) < Rank(GroupB);
 		}
-		const int32 ByCategory = A->Category.Compare(B->Category, ESearchCase::IgnoreCase);
-		return ByCategory != 0 ? ByCategory < 0 : A->DisplayName.Compare(B->DisplayName, ESearchCase::IgnoreCase) < 0;
+		const int32 ByGroup = GroupA.Compare(GroupB, ESearchCase::IgnoreCase);
+		return ByGroup != 0 ? ByGroup < 0 : A->DisplayName.Compare(B->DisplayName, ESearchCase::IgnoreCase) < 0;
 	});
 
 	ShownModels = Shown.Num();
 	GroupCounts.Reset();
 	FilteredItems.Reset();
-	// One heading per category. With no category in use the list stays flat.
-	const bool bGrouped = Shown.ContainsByPredicate([](const FEntry& Item) { return !Item->Category.IsEmpty(); });
+	// One heading per group. With no category in use and no other imports the list stays flat.
+	const bool bGrouped = Shown.ContainsByPredicate([](const FEntry& Item) { return !MCModelList::GroupOf(*Item).IsEmpty(); });
 	FString Current;
 	bool bFirst = true;
 	for (const FEntry& Item : Shown)
 	{
-		if (bGrouped && (bFirst || !Item->Category.Equals(Current, ESearchCase::IgnoreCase)))
+		const FString Group = MCModelList::GroupOf(*Item);
+		if (bGrouped && (bFirst || !Group.Equals(Current, ESearchCase::IgnoreCase)))
 		{
-			Current = Item->Category;
+			Current = Group;
 			bFirst = false;
 			const FEntry Heading = MakeShared<FMCSceneEntry>();
 			Heading->Category = Current;

@@ -18,6 +18,7 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SSplitter.h"
+#include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Views/SHeaderRow.h"
@@ -231,8 +232,11 @@ TSharedRef<SWidget> SMCModelManager::BuildDetails()
 
 TSharedRef<SWidget> SMCModelManager::BuildButtonRow()
 {
-	return SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+	// Wraps, so a narrow panel shows every button on a second line instead of clipping the last ones.
+	return SNew(SWrapBox)
+		.UseAllottedSize(true)
+		.InnerSlotPadding(FVector2D(4.f, 4.f))
+		+ SWrapBox::Slot().VAlign(VAlign_Center)
 		[
 			SNew(SButton)
 			.ButtonStyle(&FAppStyle::Get(), "PrimaryButton")
@@ -242,20 +246,32 @@ TSharedRef<SWidget> SMCModelManager::BuildButtonRow()
 			.IsEnabled_Lambda([this]() { return CanReimport(); })
 			.OnClicked_Lambda([this]() { OpenReimport(); return FReply::Handled(); })
 		]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
+		+ SWrapBox::Slot().VAlign(VAlign_Center)
 		[
 			SNew(SButton)
 			.Text(LOCTEXT("ShowButton", "Show in Content Browser"))
 			.OnClicked_Lambda([this]() { OnShowInContentBrowser(); return FReply::Handled(); })
 		]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
+		+ SWrapBox::Slot().VAlign(VAlign_Center)
+		[
+			SNew(SButton)
+			.Text(LOCTEXT("ShowSourceButton", "Show source file"))
+			.ToolTipText_Lambda([this]()
+			{
+				return CanShowSource() ? LOCTEXT("ShowSourceTip", "Open the folder that holds the source file in the system file browser.")
+					: LOCTEXT("ShowSourceNoneTip", "The source file was not recorded, or its folder is no longer there.");
+			})
+			.IsEnabled_Lambda([this]() { return CanShowSource(); })
+			.OnClicked_Lambda([this]() { OnShowSource(); return FReply::Handled(); })
+		]
+		+ SWrapBox::Slot().VAlign(VAlign_Center)
 		[
 			SNew(SButton)
 			.Text(LOCTEXT("AssessButton", "Assess instancing..."))
 			.ToolTipText(LOCTEXT("AssessTip", "Count how many actors share a mesh and could be instanced, and how the model's translucent geometry is laid out. Reads the model's level and changes nothing."))
 			.OnClicked_Lambda([this]() { OnAssess(); return FReply::Handled(); })
 		]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 4.f, 0.f)
+		+ SWrapBox::Slot().VAlign(VAlign_Center)
 		[
 			SNew(SButton)
 			.Text(LOCTEXT("RemoveButton", "Remove..."))
@@ -263,7 +279,7 @@ TSharedRef<SWidget> SMCModelManager::BuildButtonRow()
 			.IsEnabled_Lambda([this]() { return CanRemove(); })
 			.OnClicked_Lambda([this]() { OnRemove(); return FReply::Handled(); })
 		]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		+ SWrapBox::Slot().VAlign(VAlign_Center)
 		[
 			SNew(SComboButton)
 			.HasDownArrow(true)
