@@ -1,6 +1,7 @@
 // Copyright 2026 GeoMappit. Licensed under the Apache License, Version 2.0. See LICENSE in the plugin root.
 
 #include "MCPasses.h"
+#include "ComponentRecreateRenderStateContext.h"
 #include "MCAssess.h"
 #include "MCModels.h"
 #include "MCRun.h"
@@ -825,6 +826,11 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 
 	if (Stage.Changed > 0)
 	{
+		if (bConvert)
+		{
+			// Components in the open level picked their Nanite material before the overrides were set.
+			FGlobalComponentRecreateRenderStateContext RecreateRenderState;
+		}
 		FEditorDelegates::RefreshEditor.Broadcast();
 		FEditorSupportDelegates::RedrawAllViewports.Broadcast();
 	}
