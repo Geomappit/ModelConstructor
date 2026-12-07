@@ -29,7 +29,7 @@ public:
 #endif
 
 	/** Raised when a default changes between versions. UpgradeConfig applies the new defaults once. */
-	static constexpr int32 CurrentConfigVersion = 6;
+	static constexpr int32 CurrentConfigVersion = 7;
 
 	/** The template chosen on the Import page, or empty. */
 	UPROPERTY(Config, BlueprintReadWrite, Category = "Model")
@@ -59,6 +59,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Model", meta = (EditCondition = "bUseCustomName",
 		ToolTip = "Name for the model instead of the file name. Used for the folder, with spaces and symbols replaced, and shown as written in Model Manager."))
 	FString ModelName;
+
+	/** Chosen per run on the Import and Re-import pages and recorded with the model, so it is not part of a template. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Model", meta = (DisplayName = "Translucent Materials",
+		ToolTip = "How glass and other translucent materials are drawn. True translucency keeps them translucent and leaves the meshes that use them off Nanite. Masked keeps every mesh on Nanite and gives each translucent material a masked, dithered copy that Nanite draws in its place."))
+	EMCTranslucentHandling TranslucentHandling = EMCTranslucentHandling::KeepTranslucent;
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Import", meta = (
 		ShortHelp = "Bring in the lights from the export.",
@@ -155,11 +160,6 @@ public:
 		ToolTip = "Stream textures as virtual textures. Samplers in the model's own materials are switched to match. Textures that a material outside the model folder also uses are left as they are and listed. Needs virtual textures turned on in the project."))
 	bool bVirtualTextureStreaming = false;
 
-	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", meta = (DisplayName = "Convert Translucent To Masked With Dither",
-		ShortHelp = "Optional. Turns glass into a dithered masked material that Nanite can draw.",
-		ToolTip = "Nanite does not draw translucent materials. On: translucent materials in the model folder become masked, with the opacity mask driven through a temporal dither. Off: they stay translucent and the report lists them. Leave it off when the schedule material function supplies its own dithered Opacity Mask output and the model's materials already choose their blend mode."))
-	bool bConvertTranslucentToMaskedWithDither = false;
-
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", meta = (DisplayName = "Schedule Animation Support",
 		ShortHelp = "Keep schedule materials showing and hiding elements.",
 		ToolTip = "Finds materials that call the schedule animation function and keeps them showing and hiding elements as the schedule plays. Only those materials are affected, so models without schedule animation import as normal. Turn off to treat every material the same way."))
@@ -167,7 +167,7 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", meta = (DisplayName = "Connect Schedule Opacity Outputs", EditCondition = "bScheduleAnimationSupport",
 		ShortHelp = "Wire the function's Opacity and Opacity Mask outputs to the material.",
-		ToolTip = "When the schedule function has an Opacity Mask output, connect its Opacity output to the material's Opacity and its Opacity Mask output to the material's Opacity Mask, where those inputs are free. The material then works as a translucent material and as a masked, dithered one, and no separate dither node is added. Functions without an Opacity Mask output are left to the dither option above."))
+		ToolTip = "When the schedule function has an Opacity Mask output, connect its Opacity output to the material's Opacity and its Opacity Mask output to the material's Opacity Mask, where those inputs are free. The material then works as a translucent material and as a masked, dithered one, and no separate dither node is added. Functions without an Opacity Mask output get a dither node when Translucent Materials is set to Masked."))
 	bool bConnectScheduleOpacityOutputs = true;
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Materials", AdvancedDisplay, meta = (EditCondition = "bScheduleAnimationSupport",

@@ -94,6 +94,13 @@ bool UMCSettings::UpgradeConfig()
 			ScheduleActorTags.Add(InstancedTag);
 		}
 	}
+	if (ConfigVersion < 7)
+	{
+		// The dither flag became TranslucentHandling. Its key is no longer a property, so it is read from the file directly.
+		bool bDither = false;
+		GConfig->GetBool(*GetClass()->GetPathName(), TEXT("bConvertTranslucentToMaskedWithDither"), bDither, GetClass()->GetConfigName());
+		TranslucentHandling = bDither ? EMCTranslucentHandling::Dither : EMCTranslucentHandling::KeepTranslucent;
+	}
 	// Built-in templates were renamed; keep the Import page on the same one.
 	TemplateName = MCTemplates::CurrentName(TemplateName);
 	ConfigVersion = CurrentConfigVersion;

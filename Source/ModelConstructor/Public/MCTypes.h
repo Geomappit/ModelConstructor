@@ -22,6 +22,13 @@ enum class EMCDuplicateFolderAction : uint8
 };
 
 UENUM(BlueprintType)
+enum class EMCTranslucentHandling : uint8
+{
+	KeepTranslucent UMETA(DisplayName = "True translucency", ToolTip = "Glass stays a real translucent material. Meshes that use a translucent material are left off Nanite so the engine draws them in full; every other mesh uses Nanite."),
+	Dither UMETA(DisplayName = "Masked (dithered, on Nanite)", ToolTip = "Every mesh uses Nanite. Each translucent material gets a masked, dithered copy that Nanite draws in its place. Faster on models with a lot of glass; the glass looks grainy up close.")
+};
+
+UENUM(BlueprintType)
 enum class EMCAfterRun : uint8
 {
 	ReturnToPrevious UMETA(DisplayName = "Return to previous level", ToolTip = "Reopen the level that was open before the run, or a blank level if it was untitled. The model level is closed, which frees its memory."),

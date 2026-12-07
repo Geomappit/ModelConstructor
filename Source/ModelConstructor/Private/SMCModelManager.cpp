@@ -50,11 +50,11 @@ void SMCModelManager::Construct(const FArguments& InArgs)
 	[
 		SNew(SSplitter)
 		.Orientation(Orient_Horizontal)
-		+ SSplitter::Slot().Value(0.36f)
+		+ SSplitter::Slot().Value(0.36f).MinSize(MCFields::MinSidePanelWidth)
 		[
 			BuildSidebar()
 		]
-		+ SSplitter::Slot().Value(0.64f)
+		+ SSplitter::Slot().Value(0.64f).MinSize(MCFields::MinMainPanelWidth)
 		[
 			BuildDetails()
 		]

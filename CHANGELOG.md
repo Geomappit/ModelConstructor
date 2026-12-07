@@ -2,6 +2,19 @@
 
 Notable changes to Model Constructor, newest first. Version numbers follow [Semantic Versioning](https://semver.org/).
 
+## 1.2.0 - Unreleased
+
+- **Translucent materials** are now a choice on the Import page and in the Re-import section, recorded with the model. It replaces the template option Convert Translucent To Masked With Dither.
+  - **True translucency** (default): glass stays translucent. Meshes that use a translucent material are left off Nanite so the engine draws them in full; every other mesh uses Nanite.
+  - **Masked (dithered, on Nanite)**: every mesh uses Nanite. Each translucent material and instance gets a masked copy named `<Material>_Dithered`, set as its Nanite Override Material. The original is no longer changed to Masked, so it still draws as glass on anything off Nanite.
+- **Instances keep their own values:** a translucent instance gets its own masked copy, so glass with its own opacity no longer draws with its parent's value on Nanite. Parent materials outside the model folder are still never edited.
+- **Report:** states the choice and how many meshes it affected. Meshes off Nanite by choice are a note, not a warning. A parent outside the folder is checked through its Nanite Override Material, which removes two false warnings on Twin Sync models. The assessment no longer says translucent parts show the default material.
+- **Panels:** the bars between panels stop before a panel is hidden. Wrapped text widens again after a page has been narrow. Single-line labels end in an ellipsis when they do not fit.
+- `UMCSettings` replaces `bConvertTranslucentToMaskedWithDither` with `TranslucentHandling`, so scripts that set the old property need the new one.
+- Saved settings and models recorded with the old option are read as Masked when it was on, and True translucency otherwise.
+
+Rebuild the plugin after updating: this version changes settings and adds source files. A model converted in place by an earlier version keeps its masked materials until it is re-imported.
+
 ## 1.1.0 - 2026-12-05
 
 - **Schedule opacity outputs:** when the schedule function has an Opacity Mask output, its Opacity and Opacity Mask outputs are connected to the material, so one material works as translucent and as masked with a dither. No dither node is added behind such a function.

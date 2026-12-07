@@ -37,12 +37,11 @@ namespace
 	// Each built-in starts from the class defaults, so only the differences are listed here.
 	const FBuiltIn BuiltIns[] = {
 		{ TEXT("Datasmith Model"), nullptr,
-			TEXT("Any Datasmith model. One box of collision per mesh, translucent materials kept, no schedule handling."),
+			TEXT("Any Datasmith model. One box of collision per mesh, no schedule handling."),
 			[](UMCSettings& S)
 			{
 				S.CollisionMode = EMCCollisionMode::SimpleBox;
 				S.bAllowCpuAccess = false;
-				S.bConvertTranslucentToMaskedWithDither = false;
 				S.bScheduleAnimationSupport = false;
 			} },
 		{ TEXT("Datasmith Model with Collision"), nullptr,
@@ -51,16 +50,14 @@ namespace
 			{
 				S.CollisionMode = EMCCollisionMode::Complex;
 				S.bAllowCpuAccess = false;
-				S.bConvertTranslucentToMaskedWithDither = false;
 				S.bScheduleAnimationSupport = false;
 			} },
 		{ TEXT("Twin Sync Model"), TEXT("Schedule Model"),
-			TEXT("Models from Twin Sync Studio that play a construction schedule. Schedule materials keep animating, with the function's Opacity and Opacity Mask outputs connected, so the function supplies the dither. One box of collision per mesh."),
+			TEXT("Models from Twin Sync Studio that play a construction schedule. Schedule materials keep animating, with the function's Opacity and Opacity Mask outputs connected, so they work with either choice for translucent materials. One box of collision per mesh."),
 			[](UMCSettings& S)
 			{
 				S.CollisionMode = EMCCollisionMode::SimpleBox;
 				S.bAllowCpuAccess = false;
-				S.bConvertTranslucentToMaskedWithDither = false;
 				S.bScheduleAnimationSupport = true;
 			} },
 		{ TEXT("Twin Sync Model with Collision"), TEXT("Schedule Model with Collision"),
@@ -69,7 +66,6 @@ namespace
 			{
 				S.CollisionMode = EMCCollisionMode::Complex;
 				S.bAllowCpuAccess = true;
-				S.bConvertTranslucentToMaskedWithDither = false;
 				S.bScheduleAnimationSupport = true;
 			} },
 	};
@@ -204,7 +200,8 @@ EGroup GroupOf(const FProperty& Property)
 		GET_MEMBER_NAME_CHECKED(UMCSettings, SourceFile),
 		GET_MEMBER_NAME_CHECKED(UMCSettings, DestinationFolder),
 		GET_MEMBER_NAME_CHECKED(UMCSettings, bUseCustomName),
-		GET_MEMBER_NAME_CHECKED(UMCSettings, ModelName) };
+		GET_MEMBER_NAME_CHECKED(UMCSettings, ModelName),
+		GET_MEMBER_NAME_CHECKED(UMCSettings, TranslucentHandling) };
 	// Where the model goes, the level and how the run behaves are chosen per machine, so templates leave them alone.
 	static const TSet<FName> General = {
 		GET_MEMBER_NAME_CHECKED(UMCSettings, DuplicateFolderAction),
@@ -300,6 +297,8 @@ bool ApplyRecorded(const FString& ScenePath, UMCSettings& Target)
 	}
 	MCModels::ImportSettings(ExportTemplateSettings(*Recorded), Target);
 	Target.TemplateName = CurrentName(Recorded->TemplateName);
+	// Chosen per run rather than by a template, but still part of how the model was built.
+	Target.TranslucentHandling = Recorded->TranslucentHandling;
 	return true;
 }
 
@@ -330,7 +329,6 @@ FString Summarise(const FTemplate& Template)
 		Parts.Add(TEXT("CPU access on"));
 	}
 	Parts.Add(S->MaxTextureSize > 0 ? FString::Printf(TEXT("textures up to %d px"), S->MaxTextureSize) : FString(TEXT("textures not capped")));
-	Parts.Add(S->bConvertTranslucentToMaskedWithDither ? TEXT("translucent materials dithered") : TEXT("translucent materials kept"));
 	if (S->bScheduleAnimationSupport)
 	{
 		Parts.Add(S->bConnectScheduleOpacityOutputs ? TEXT("schedule materials kept animating with the function's opacity outputs connected") : TEXT("schedule materials kept animating"));

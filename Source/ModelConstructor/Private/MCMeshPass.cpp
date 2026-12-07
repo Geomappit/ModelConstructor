@@ -7,6 +7,7 @@
 #include "MCPasses.h"
 #include "MCRun.h"
 #include "MCSettings.h"
+#include "MCTranslucent.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/ScopedSlowTask.h"
 #include "PhysicsEngine/BodySetup.h"
@@ -35,11 +36,11 @@ namespace
 		bool HasWork() const { return bRemoveShapes || bSetBox || bSetFlag || bCpuAccess || bNavigationOff || bNanite || bBuild; }
 	};
 
-	FMeshNaniteSettings MakeNanite(const UStaticMesh* Mesh, const UMCSettings& S)
+	FMeshNaniteSettings MakeNanite(const UStaticMesh* Mesh, const UMCSettings& S, bool bEnabled)
 	{
 		// Starts from the mesh's current settings, so fields this pass does not set keep their values.
 		FMeshNaniteSettings Nanite = Mesh->NaniteSettings;
-		Nanite.bEnabled = S.bEnableNanite;
+		Nanite.bEnabled = bEnabled;
 		Nanite.bPreserveArea = S.bPreserveArea;
 		Nanite.bExplicitTangents = false;
 		Nanite.bLerpUVs = true;
@@ -64,10 +65,10 @@ namespace
 	}
 
 	/** Triangles the collision would use: the fallback mesh when Nanite is on, else the full mesh. */
-	int64 CollisionTriangles(const UStaticMesh* Mesh, const UMCSettings& S)
+	int64 CollisionTriangles(const UStaticMesh* Mesh, const UMCSettings& S, bool bNanite)
 	{
 		const int64 Source = SourceTriangles(Mesh);
-		return S.bEnableNanite ? static_cast<int64>(static_cast<double>(Source) * S.FallbackPercentTriangles) : Source;
+		return bNanite ? static_cast<int64>(static_cast<double>(Source) * S.FallbackPercentTriangles) : Source;
 	}
 
 	int32 SimpleShapeCount(const UStaticMesh* Mesh)
@@ -206,6 +207,11 @@ void RunMeshes(const FContext& Context, FMCStageResult& Stage)
 	}
 	Stage.Total = Meshes.Num() + NoLod.Num();
 
+	// Nanite draws no translucent material, so with true translucency the meshes that use one stay
+	// ordinary meshes and the engine draws them in full.
+	const bool bKeepTranslucent = S.bEnableNanite && S.TranslucentHandling == EMCTranslucentHandling::KeepTranslucent;
+	const MCTranslucent::FMeshUse MeshUse = bKeepTranslucent ? MCTranslucent::FindMeshUse(Context.Folder) : MCTranslucent::FMeshUse();
+
 	TArray<UStaticMesh*> Batch;
 	int64 BatchTriangles = 0;
 	int32 BatchNumber = 0;
@@ -223,7 +229,8 @@ void RunMeshes(const FContext& Context, FMCStageResult& Stage)
 		}
 
 		UStaticMesh* Mesh = Meshes[Index];
-		const int64 Triangles = CollisionTriangles(Mesh, S);
+		const bool bNanite = S.bEnableNanite && !MeshUse.Translucent.Contains(Mesh);
+		const int64 Triangles = CollisionTriangles(Mesh, S, bNanite);
 
 		FMeshPlan Plan;
 		if (Mode == EMCCollisionMode::SimpleBox)
@@ -259,7 +266,7 @@ void RunMeshes(const FContext& Context, FMCStageResult& Stage)
 		{
 			NavigationOff.Add(Mesh->GetName());
 		}
-		Plan.Nanite = MakeNanite(Mesh, S);
+		Plan.Nanite = MakeNanite(Mesh, S, bNanite);
 		Plan.bNanite = !(Mesh->NaniteSettings == Plan.Nanite);
 		const FMeshBuildSettings& CurrentBuild = Mesh->GetSourceModel(0).BuildSettings;
 		Plan.Build = MakeBuild(CurrentBuild, S);
@@ -306,6 +313,10 @@ void RunMeshes(const FContext& Context, FMCStageResult& Stage)
 	Context.Counters.Add(TEXT("MeshesOverCollisionLimit"), OverCollisionLimit.Num());
 	Context.Counters.Add(TEXT("MeshesOutOfNavigation"), NavigationOff.Num());
 	Context.Counters.Add(TEXT("MeshBuildBatches"), BatchNumber);
+	if (bKeepTranslucent)
+	{
+		Context.Counters.Add(TEXT("MeshesOffNaniteForTranslucency"), MeshUse.Translucent.Num());
+	}
 
 	Stage.Detail = FString::Printf(TEXT("%d changed in %d batches, %d already correct"), Stage.Changed, BatchNumber, Stage.AlreadyOk);
 }

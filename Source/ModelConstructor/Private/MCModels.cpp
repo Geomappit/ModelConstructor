@@ -563,6 +563,17 @@ bool ReadRecordedSettings(const FString& ScenePath, UMCSettings& Target)
 {
 	UObject* Scene = FSoftObjectPath(ScenePath).TryLoad();
 	const FString Text = GetTag(Scene, Tags::Settings);
-	return !Text.IsEmpty() && ImportSettings(Text, Target);
+	if (Text.IsEmpty() || !ImportSettings(Text, Target))
+	{
+		return false;
+	}
+	// Models recorded before TranslucentHandling existed carry the flag it replaced. Only a record is
+	// read this way: a template never sets the choice, so an old template file must not either.
+	if (!Text.Contains(TEXT("TranslucentHandling=")))
+	{
+		Target.TranslucentHandling = Text.Contains(TEXT("bConvertTranslucentToMaskedWithDither=True"))
+			? EMCTranslucentHandling::Dither : EMCTranslucentHandling::KeepTranslucent;
+	}
+	return true;
 }
 }
