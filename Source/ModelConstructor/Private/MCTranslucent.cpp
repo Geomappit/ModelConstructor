@@ -63,6 +63,38 @@ namespace
 		return Property ? Property->ContainerPtrToValuePtr<FMaterialOverrideNanite>(Material) : nullptr;
 	}
 
+	/**
+	 * Writes the Nanite override stored on a material or material instance.
+	 * The engine's own setters are not exported from its module, so the fields are written as properties.
+	 */
+	bool StoreOverride(UMaterialInterface* Owner, UMaterialInterface* OverrideMaterial)
+	{
+		const FStructProperty* Property = FindFProperty<FStructProperty>(Owner->GetClass(), TEXT("NaniteOverrideMaterial"));
+		if (!Property || !Property->Struct)
+		{
+			return false;
+		}
+		void* Value = Property->ContainerPtrToValuePtr<void>(Owner);
+		const FBoolProperty* Enable = FindFProperty<FBoolProperty>(Property->Struct, TEXT("bEnableOverride"));
+		const FObjectPropertyBase* Reference = FindFProperty<FObjectPropertyBase>(Property->Struct, TEXT("OverrideMaterialRef"));
+		const FObjectPropertyBase* Resolved = FindFProperty<FObjectPropertyBase>(Property->Struct, TEXT("OverrideMaterial"));
+		if (!Enable || (!Reference && !Resolved))
+		{
+			return false;
+		}
+		Enable->SetPropertyValue_InContainer(Value, true);
+		// The reference is what is saved; the resolved pointer is what draws until the asset is next loaded.
+		if (Reference)
+		{
+			Reference->SetObjectPropertyValue_InContainer(Value, OverrideMaterial);
+		}
+		if (Resolved)
+		{
+			Resolved->SetObjectPropertyValue_InContainer(Value, OverrideMaterial);
+		}
+		return true;
+	}
+
 	bool HasMaskedBlendOverride(const UMaterialInstanceConstant* Instance)
 	{
 		return Instance->BasePropertyOverrides.bOverride_BlendMode && Instance->BasePropertyOverrides.BlendMode == BLEND_Masked;
@@ -79,7 +111,8 @@ namespace
 	{
 		if (Variant->GetNaniteOverride(TMicRecursionGuard()) != nullptr)
 		{
-			Variant->SetNaniteOverrideMaterial(true, nullptr);
+			Variant->Modify();
+			StoreOverride(Variant, nullptr);
 		}
 	}
 }
@@ -233,7 +266,10 @@ bool SetMaterialVariant(UMaterial* Material, bool& bOutChanged)
 	if (Override->GetOverrideMaterial() != Variant)
 	{
 		Material->Modify();
-		Override->SetOverrideMaterial(Variant, /*bInOverride*/ true);
+		if (!StoreOverride(Material, Variant))
+		{
+			return false;
+		}
 		bOutChanged = true;
 	}
 	ClearInheritedOverride(Variant);
@@ -304,7 +340,10 @@ EInstanceResult SetInstanceVariant(UMaterialInstanceConstant* Instance, const FS
 	if (Current != Variant)
 	{
 		Instance->Modify();
-		Instance->SetNaniteOverrideMaterial(true, Variant);
+		if (!StoreOverride(Instance, Variant))
+		{
+			return EInstanceResult::Failed;
+		}
 		Instance->MarkPackageDirty();
 		bChanged = true;
 	}
