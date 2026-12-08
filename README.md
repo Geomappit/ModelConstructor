@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-2f6fde">
+  <img alt="Version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-2f6fde">
   <img alt="Unreal Engine 5.4 to 5.8" src="https://img.shields.io/badge/Unreal%20Engine-5.4%20to%205.8-313131">
   <img alt="License Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-2f6fde">
   <img alt="Editor plugin" src="https://img.shields.io/badge/type-editor%20plugin-5a5a5a">

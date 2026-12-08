@@ -118,7 +118,7 @@ bool SaveModel(const FRequest& Request, FMCImportResult& Result, FMCStageResult&
 		const int32 Recorded = MCModels::WriteManifest(Scene, Folder);
 		if (Recorded == 0)
 		{
-			MCPasses::AddWarning(Result.Warnings, TEXT("The list of imported assets was not recorded, so Browse cannot remove this model"));
+			MCPasses::AddWarning(Result.Warnings, TEXT("The list of imported assets was not recorded, so Model Manager cannot remove or re-import this model"));
 		}
 		Result.Counters.Add(TEXT("RecordedPackages"), Recorded);
 	}
