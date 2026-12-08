@@ -95,6 +95,10 @@ private:
 	void OnRemove();
 	void OnSaveAsTemplate();
 	void OnAssess();
+	void OnRemoveMaskedCopies();
+	void OnAdopt();
+	/** Offers to open the model's level when it is not the open one. False when the user declines or it cannot be opened. */
+	bool OpenModelLevel(const FMCSceneEntry& Entry, const FText& Reason);
 	void SetCategory(const FString& Category);
 	void ToggleGroup(const FString& Category);
 	void OnAssetRegistryLoaded();
