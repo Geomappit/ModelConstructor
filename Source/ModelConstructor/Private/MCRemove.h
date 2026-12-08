@@ -19,12 +19,6 @@ namespace MCRemove
 	FMCRemovalResult Remove(const FString& ScenePath, const FString& Fingerprint, bool bForReimport);
 
 	/**
-	 * Deletes packages that nothing else refers to, the same way Remove does: unloaded and deleted from disk,
-	 * or through the engine delete when source control is on. False, with OutError set, when any is left.
-	 */
-	bool DeletePackages(const TArray<FString>& Packages, int32& OutDeleted, FString& OutError);
-
-	/**
 	 * Empty when the editor is ready to import into Folder: no play session, no assets loading or building,
 	 * nothing of Packages in memory, and nothing left under Folder in the asset registry. Otherwise the reason.
 	 */

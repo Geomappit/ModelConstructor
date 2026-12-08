@@ -139,15 +139,8 @@ Nanite draws opaque and masked materials only. **Translucent** on the Import pag
 - With true translucency, a mesh that mixes glass and opaque parts is off Nanite as a whole. The report counts those meshes.
 - A masked copy of an instance is a child of that instance, so it follows later changes to the instance's values.
 - A parent material outside the model folder is never edited. Its instances get a masked copy only when the parent has a masked Nanite Override Material; the copy is made from that override with the instance's values. Otherwise the report lists the instance.
-- Masked copies are part of the model: Remove deletes them, and a re-import makes them again. Copies left from an earlier run with the other choice are not used. They can stay, or **More > Remove unused masked copies...** in Model Manager deletes them.
-- With Masked, the report has a line such as `Masked copies: 12 made, 0 reused from an earlier run, 0 failed.` A failed copy is also listed as a warning.
+- Masked copies are part of the model: Remove deletes them, and a re-import makes them again. Copies left from an earlier run with the other choice are not used and can stay.
 - A model converted in place by version 1.1.0 or earlier keeps its masked materials until it is re-imported.
-
-The same model in the editor's Nanite overview. With True translucency the glass is missing from the small Nanite views, because those meshes are off Nanite. With Masked it shows there as dithered panels.
-
-| True translucency | Masked |
-|---|---|
-| ![True translucency in the Nanite overview: clear glass in the main view, no glass in the Nanite views](Images/nanite-true-translucency.jpg) | ![Masked in the Nanite overview: dithered glass in the main view and in the Nanite views](Images/nanite-masked.jpg) |
 
 ### Import times
 
@@ -157,7 +150,7 @@ The engine keeps built data in its derived data cache. Importing a file it has s
 
 ## Model Manager
 
-Lists every Datasmith scene in the project, with its name, the date it was last imported and its category. The list is read again each time the page opens. Tick **Include models in plugins** to also list scenes in project and marketplace content plugins. Select a scene to see its level, scene asset, template, translucent choice, source file and times. **Translucent** is the choice made at the last import or re-import; a later `RunPasses` call from a script does not change it.
+Lists every Datasmith scene in the project, with its name, the date it was last imported and its category. The list is read again each time the page opens. Tick **Include models in plugins** to also list scenes in project and marketplace content plugins. Select a scene to see its level, scene asset, template, source file and times.
 
 - **Category** is a label of your own, set in the details. Pick an existing one or type a new name. The list groups models under a heading per category, each with its own colour; click a heading to fold it.
 - **Source check:** each refresh compares the source file's date with the import. An orange icon in the list and a note in the details say when the source is newer, so the model should be re-imported, or when the file has moved.
@@ -172,19 +165,11 @@ Lists every Datasmith scene in the project, with its name, the date it was last 
 | More > Copy scene path, Copy source path | Copies the scene asset's object path, or the file it was imported from |
 | More > Rename... | Changes the name shown for the model. No asset or folder is renamed |
 | More > Save import settings as template... | Makes a project template from the model's recorded settings and opens it on the Settings page |
-| More > Remove unused masked copies... | Deletes the `_Dithered` copies of a model that is now in True translucency, and takes them off the materials they were made for. Opens the model level if needed. Refuses while a translucent mesh of the model is on Nanite |
-| More > Adopt into Model Constructor... | For a scene under Other imports. See below |
 | Open level | Opens the selected level that uses the model |
 
 Datasmith scenes that were not imported with Model Constructor are listed under **Other imports**, at the bottom of the list with a near-black label. The group starts folded; click its heading to open it. These models can be viewed and assessed, but not re-imported, removed or given a category here.
 
-**Adopt** records one of them as a model. It writes an import id, the folder and the source file on the scene asset and saves it. Nothing else is changed or moved.
-
-- The model folder is the folder the scene asset is in. Adopt refuses when that is a content root, the import destination folder, or holds another Datasmith scene.
-- The model can then be given a category, renamed and removed. Remove deletes only the assets the Datasmith scene lists, and still refuses if the folder holds anything else or if a level outside the folder uses the model.
-- Re-import stays unavailable, because the tool did not create the model's level. To get it, remove the model and import the file with Model Constructor.
-
-![The Model Manager page, with the model list grouped by category and the selected model's details](Images/model-manager.png)
+![The Model Manager page, with the model list and the selected model's details](Images/model-manager.png)
 
 ## Re-import a model
 
@@ -195,8 +180,6 @@ Re-import replaces a model with a fresh import of its source, in the same folder
 3. **Settings:** by default the settings recorded at the last import. You can choose a template instead. The line under it says what they do. The General settings always come from your current ones.
 4. **Translucent:** starts on the choice the model was last imported with. Change it to switch the model between true translucency and masked glass.
 5. Check the line above **Re-import...** in the section: it names the folder that will be replaced, or why it can't run. Press it. The window shows what will be deleted. Press **Re-import** in the window to go ahead, or **Cancel**.
-
-![The Re-import section, with the source file, settings and translucent choice](Images/reimport-section.png)
 
 To change one setting for a re-import, use **More > Save import settings as template...**, change it on the Settings page, then choose that template under Settings.
 
@@ -227,7 +210,7 @@ Deleted files cannot be restored from the editor.
 
 ## Python and Blueprint
 
-`UMCLibrary` exposes the same functions: `ImportModel`, `GetTemplateNames`, `ApplyTemplate`, `SaveTemplate`, `ReimportModel`, `PlanReimportModel`, `GetRecordedSettings`, `RunPasses`, `ResolveModelFolder`, `FindScenes`, `OpenLevel`, `SetModelDisplayName`, `SetModelCategory`, `AssessModel`, `AdoptModel`, `RemoveUnusedMaskedCopies`, `PlanRemoveModel` and `RemoveModel`. `RemoveModel` and `ReimportModel` need the fingerprint from their plan, so a script always reviews the change before it runs.
+`UMCLibrary` exposes the same functions: `ImportModel`, `GetTemplateNames`, `ApplyTemplate`, `SaveTemplate`, `ReimportModel`, `PlanReimportModel`, `GetRecordedSettings`, `RunPasses`, `ResolveModelFolder`, `FindScenes`, `OpenLevel`, `SetModelDisplayName`, `PlanRemoveModel` and `RemoveModel`. `RemoveModel` and `ReimportModel` need the fingerprint from their plan, so a script always reviews the change before it runs.
 
 `ImportModel(None)` imports with the Import page's saved settings as they are. The Import page itself applies the chosen template first. `after_run` takes `RETURN_TO_PREVIOUS` or `OPEN_MODEL_LEVEL`.
 
@@ -249,13 +232,3 @@ if plan.can_remove:
     result = lib.reimport_model(scene, plan.fingerprint, None)
     print(result.succeeded, result.error)
 ```
-
-### Smoke test
-
-`Tests/smoke_test.py` checks an install from end to end. It needs the Python Editor Script Plugin. In the Output Log, with the box set to Cmd:
-
-```
-py "<plugin folder>/Tests/smoke_test.py" "C:/Path/To/Model.udatasmith"
-```
-
-It imports the file twice into `/Game/MCSmokeTest`, once per translucent choice. For each it runs the passes again and expects no changes, assesses the model, and removes it. For the Masked import it also checks that the copy cleanup refuses while the copies are in use, then switches the model to True translucency and deletes them. Each check logs PASS or FAIL, and the last line is the total. Use a small model, and save your work first, because the run opens and closes levels.

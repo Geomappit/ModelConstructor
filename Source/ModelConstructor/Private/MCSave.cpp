@@ -111,7 +111,6 @@ bool SaveModel(const FRequest& Request, FMCImportResult& Result, FMCStageResult&
 		MCModels::SetTag(Scene, MCModels::Tags::Settings, MCModels::ExportSettings(*Request.RecordSettings));
 		MCModels::SetTag(Scene, MCModels::Tags::HasSettings, TEXT("true"));
 		MCModels::SetTag(Scene, MCModels::Tags::Template, MCTemplates::Describe(*Request.RecordSettings));
-		MCModels::SetTag(Scene, MCModels::Tags::Translucent, MCModels::TranslucentLabel(Request.RecordSettings->TranslucentHandling));
 		Scene->MarkPackageDirty();
 	}
 	if (Scene && Request.bRecordManifest)

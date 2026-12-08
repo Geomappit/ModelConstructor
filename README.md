@@ -22,7 +22,7 @@ Model Constructor imports a Datasmith file into its own folder and level, prepar
 
 Imported models don't need this plugin. You can share, package or ship them without it.
 
-![The Import page after an import: the template, source file, destination and translucent choice at the top, then the results table listing each stage with what changed and how long it took](Docs/Images/import-page.png)
+![The Import page after an import: the template, source file and destination at the top, then the results table listing each stage with what changed and how long it took](Docs/Images/import-page.png)
 
 ## Contents
 
@@ -32,7 +32,6 @@ Imported models don't need this plugin. You can share, package or ship them with
 - [Quick start](#quick-start)
 - [Templates](#templates)
 - [What an import does](#what-an-import-does)
-- [Nanite and glass](#nanite-and-glass)
 - [Import times](#import-times)
 - [Re-import and remove](#re-import-and-remove)
 - [Twin Sync models](#twin-sync-models)
@@ -138,7 +137,7 @@ Translucent materials are not part of a template. **Translucent** on the Import 
 - Project templates are text files in `Config/ModelConstructor/Templates`. Commit that folder so everyone on the project imports the same way.
 - Each model records the settings it was imported with, so a re-import can use them again.
 
-![The Settings page: the template list on the left with the built-in and project templates, and a project template's Nanite, collision and material settings on the right with the collision choices open](Docs/Images/settings-page.png)
+![The Settings page: the template list on the left with the built-in and project templates, and the selected template's Nanite, collision and material settings on the right](Docs/Images/settings-page.png)
 
 <details>
 <summary><b>Default settings shared by all four templates</b></summary>
@@ -179,26 +178,6 @@ Every setting is explained on the Guide page and in [the user guide](Docs/UserGu
 
 Every pass checks before it changes anything, so running the passes again reports everything as already correct.
 
-## Nanite and glass
-
-Nanite draws opaque and masked materials only, so glass needs a decision. **Translucent** on the Import page, and in the Re-import section, makes it per model. The choice is recorded with the model and shown in its Model Manager details.
-
-| | True translucency (default) | Masked (dithered, on Nanite) |
-|---|---|---|
-| Glass meshes | Left off Nanite and drawn in full by the engine | On Nanite with every other mesh |
-| Materials | Not changed | Each translucent material and instance gets a masked copy, `<Material>_Dithered`, set as its Nanite Override Material. The original stays translucent |
-| Look | Real glass | Dithered: grainy up close, settles at a distance |
-| Use it when | Glass should look like glass. Right for most models | The model has a lot of glass geometry and frame rate matters more than clean glass |
-
-The two captures below are the same model in the editor's Nanite overview. The small views show what Nanite draws.
-
-| True translucency | Masked |
-|---|---|
-| ![A building in the Nanite overview with True translucency: the glass is clear in the main view and absent from the small Nanite views, which show only the frame and floors](Docs/Images/nanite-true-translucency.jpg) | ![The same building with Masked: the glass is dithered in the main view and appears as speckled panels in the small Nanite views](Docs/Images/nanite-masked.jpg) |
-| The glass is missing from the Nanite views, because those meshes are off Nanite | The glass shows in the Nanite views as dithered panels |
-
-To switch a model, re-import it with the other choice. After a switch back to True translucency, **More > Remove unused masked copies...** in Model Manager deletes the `_Dithered` copies that are no longer drawn. The report counts the masked copies each run made, reused and could not make.
-
 ## Import times
 
 Import time depends on model size, mesh complexity and the template. As a guide, a medium-sized building takes 5 to 15 minutes the first time. Complex collision makes it longer.
@@ -213,11 +192,9 @@ Import time depends on model size, mesh complexity and the template. As a guide,
 
 **Remove** deletes the model's folder and only the assets its import made. It refuses if anything else is in the folder or if anything outside it uses the model, and it lists every package before anything is deleted.
 
-Both work on models imported with Model Constructor into their own level. A Datasmith scene imported another way can be adopted from **More > Adopt into Model Constructor...**, which lets it take a category and be removed here. Re-import stays unavailable for it.
+Both work on models imported with Model Constructor into their own level.
 
-![The Re-import section under the model details: source file, settings, the translucent choice and the line that names the folder to be replaced](Docs/Images/reimport-section.png)
-
-![The Model Manager page: the list of models grouped under coloured category headings on the left, and the selected model's level, scene asset, template and source file on the right, with Re-import and Remove buttons](Docs/Images/model-manager.png)
+![The Model Manager page: the list of models in the project on the left, and the selected model's level, scene asset, template and source file on the right, with Re-import and Remove buttons](Docs/Images/model-manager.png)
 
 ## Twin Sync models
 
@@ -231,7 +208,7 @@ The Twin Sync templates are for models from [Twin Sync Studio](https://graphl.te
 
 ## Python and Blueprint
 
-`UMCLibrary` exposes the same functions as the tool: import, apply and save templates, re-import, run the passes again, find models, adopt them, clear unused masked copies, and remove them. Re-import and remove need the fingerprint from their plan, so a script always reviews the change before it runs.
+`UMCLibrary` exposes the same functions as the tool: import, apply and save templates, re-import, run the passes again, find models, and remove them. Re-import and remove need the fingerprint from their plan, so a script always reviews the change before it runs.
 
 ```python
 import unreal
@@ -241,7 +218,7 @@ print(lib.get_template_names())
 lib.apply_template("Datasmith Model", None)  # None: the Import page settings
 ```
 
-The [user guide](Docs/UserGuide.md#python-and-blueprint) lists every function, with a re-import example. `Tests/smoke_test.py` runs an import, a second pass run, an assessment and a remove for both translucent choices on a file you give it.
+The [user guide](Docs/UserGuide.md#python-and-blueprint) lists every function, with a re-import example.
 
 ## Documentation
 
