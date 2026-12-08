@@ -333,10 +333,6 @@ TSharedRef<SWidget> SMCModelManager::BuildDetailRows()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			MCFields::ValueRow(LOCTEXT("InfoTranslucent", "Translucent"), Value([](const FMCSceneEntry& E) { return E.TranslucentMode; }))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
 			MCFields::ValueRow(LOCTEXT("InfoRoot", "Root"), Value([](const FMCSceneEntry& E) { return E.Root; }))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
