@@ -169,6 +169,9 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 	TArray<UMaterialInstanceConstant*> PendingVariants;
 	TSet<UMaterial*> MaskedParents;
 	int32 ScheduleConnected = 0;
+	int32 CopiesMade = 0;
+	int32 CopiesReused = 0;
+	int32 CopiesFailed = 0;
 
 	auto MakePlan = [&](UMaterial* Material) -> FMaterialPlan&
 	{
@@ -347,6 +350,7 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 			FMaterialPlan& Plan = MakePlan(Material);
 			if (!Plan.HasWork())
 			{
+				CopiesReused += Plan.bVariant ? 1 : 0;
 				++Stage.AlreadyOk;
 				continue;
 			}
@@ -383,15 +387,25 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 			}
 			if (Plan.bSetVariant)
 			{
+				const bool bHadCopy = MCTranslucent::FindVariant(Material) != nullptr;
 				bool bVariantChanged = false;
 				if (!MCTranslucent::SetMaterialVariant(Material, bVariantChanged))
 				{
 					VariantFailed.Add(Material->GetName());
+					++CopiesFailed;
 				}
-				else if (bVariantChanged)
+				else
 				{
-					PendingVariants.Add(MCTranslucent::FindVariant(Material));
+					++(bHadCopy ? CopiesReused : CopiesMade);
+					if (bVariantChanged)
+					{
+						PendingVariants.Add(MCTranslucent::FindVariant(Material));
+					}
 				}
+			}
+			else if (Plan.bVariant)
+			{
+				++CopiesReused;
 			}
 			if (Plan.bSetNanite)
 			{
@@ -420,7 +434,13 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 		Stage.Total += Instances.Num();
 		for (UMaterialInstanceConstant* Instance : Instances)
 		{
-			switch (MCTranslucent::SetInstanceVariant(Instance, Context.Folder, MaskedParents))
+			const bool bHadCopy = MCTranslucent::FindVariant(Instance) != nullptr;
+			const MCTranslucent::EInstanceResult InstanceResult = MCTranslucent::SetInstanceVariant(Instance, Context.Folder, MaskedParents);
+			if (InstanceResult == MCTranslucent::EInstanceResult::Changed || InstanceResult == MCTranslucent::EInstanceResult::Unchanged)
+			{
+				++(bHadCopy ? CopiesReused : CopiesMade);
+			}
+			switch (InstanceResult)
 			{
 			case MCTranslucent::EInstanceResult::Changed:
 				++Stage.Changed;
@@ -431,6 +451,7 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 				break;
 			case MCTranslucent::EInstanceResult::Failed:
 				VariantFailed.Add(Instance->GetName());
+				++CopiesFailed;
 				++Stage.AlreadyOk;
 				break;
 			default:
@@ -461,6 +482,12 @@ void RunMaterial(const FContext& Context, FMCStageResult& Stage)
 	if (ScheduleConnected > 0)
 	{
 		Context.Counters.Add(TEXT("ScheduleMaterialsConnected"), ScheduleConnected);
+	}
+	if (bConvert)
+	{
+		Context.Counters.Add(TEXT("MaskedCopiesMade"), CopiesMade);
+		Context.Counters.Add(TEXT("MaskedCopiesReused"), CopiesReused);
+		Context.Counters.Add(TEXT("MaskedCopiesFailed"), CopiesFailed);
 	}
 	SetCountDetail(Stage);
 }

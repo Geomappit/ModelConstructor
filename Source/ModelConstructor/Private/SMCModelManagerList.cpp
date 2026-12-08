@@ -8,9 +8,12 @@
 #include "SMCReimportPanel.h"
 #include "MCLibrary.h"
 #include "MCModels.h"
+#include "MCSettings.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Modules/ModuleManager.h"
 #include "Styling/AppStyle.h"
+#include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
@@ -404,6 +407,15 @@ void SMCModelManager::OnSelectionChanged(FEntry Item, ESelectInfo::Type SelectIn
 	LevelItems.Reset();
 	if (Item.IsValid())
 	{
+		// Models saved before the mode had its own tag: read it from the settings record, once per refresh.
+		if (Item->TranslucentMode.IsEmpty() && Item->bHasSettings)
+		{
+			TStrongObjectPtr<UMCSettings> Recorded(NewObject<UMCSettings>(GetTransientPackage(), NAME_None, RF_Transient));
+			if (MCModels::ReadRecordedSettings(Item->ScenePath, *Recorded))
+			{
+				Item->TranslucentMode = MCModels::TranslucentLabel(Recorded->TranslucentHandling);
+			}
+		}
 		for (const FString& Level : Item->Levels)
 		{
 			LevelItems.Add(MakeShared<FString>(Level));
