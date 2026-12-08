@@ -22,7 +22,7 @@ Model Constructor imports a Datasmith file into its own folder and level, prepar
 
 Imported models don't need this plugin. You can share, package or ship them without it.
 
-![The Import page after an import: the template, source file, destination and translucent choice at the top, then the results table listing each stage with what changed and how long it took](Docs/Images/page-import.png)
+![The Model Manager page: models grouped under coloured category headings on the left; on the right the selected model's level, template, translucent choice, source file and instancing verdict, a note that its source file is newer than the import, and the Re-import, Assess and Remove buttons](Docs/Images/page-overview.png)
 
 ## Contents
 
@@ -115,6 +115,8 @@ The tool has four pages:
 3. Check the line above the **Import** button. It shows the folder the model will go into, or why it can't import yet.
 4. Press **Import**. A progress window shows each stage and has a Cancel button.
 5. When it's done, the results table lists what each stage did, with any warnings under it. Find the model later in **Model Manager**.
+
+![The Import page after an import: the template, source file, destination and translucent choice at the top, then the results table listing each stage with what changed and how long it took](Docs/Images/page-import.png)
 
 ## Templates
 
@@ -217,7 +219,7 @@ Both work on models imported with Model Constructor into their own level. A Data
 
 ![The Re-import section under the model details: source file, settings, the translucent choice and the line that names the folder to be replaced](Docs/Images/section-reimport.png)
 
-![The Model Manager page: the list of models grouped under coloured category headings on the left, and the selected model's level, scene asset, template and source file on the right, with Re-import and Remove buttons](Docs/Images/page-model-manager.png)
+![The More menu on a scene under Other imports, with Adopt into Model Constructor selected](Docs/Images/menu-adopt.png)
 
 ## Twin Sync models
 
