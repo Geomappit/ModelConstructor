@@ -14,6 +14,12 @@ Notable changes to Model Constructor, newest first. Version numbers follow [Sema
 - **Model name** is ticked by default and filled in from the file you pick. An empty name uses the file name instead of stopping the import.
 - **Assessment:** the translucent geometry section gives triangle counts for the model and for its fully translucent meshes.
 - **Remove and Re-import** accept a `<Material>_Dithered` copy made by a later pass run, for example `UMCLibrary.RunPasses` with Masked on an existing model. Before, the copy was reported as not created by the import and blocked both.
+- **Masked copies in the report:** with Masked, the report has a line with how many copies the run made, reused from an earlier run and could not make.
+- **Model Manager details** show the translucent choice the model was last imported with.
+- **More > Remove unused masked copies...** deletes the `_Dithered` copies of a model that is now in True translucency and takes them off the materials they were made for. It refuses while a translucent mesh of the model is on Nanite.
+- **More > Adopt into Model Constructor...** records a scene from Other imports as a model, so it can be given a category and removed. Re-import stays unavailable for it.
+- `UMCLibrary` adds `RemoveUnusedMaskedCopies` and `AdoptModel`, and `FMCSceneEntry` adds `TranslucentMode`.
+- **Smoke test:** `Tests/smoke_test.py` runs an import, a second pass run, an assessment and a remove for both translucent choices.
 - `UMCSettings` replaces `bConvertTranslucentToMaskedWithDither` with `TranslucentHandling`, so scripts that set the old property need the new one.
 - Saved settings and models recorded with the old option are read as Masked when it was on, and True translucency otherwise.
 
