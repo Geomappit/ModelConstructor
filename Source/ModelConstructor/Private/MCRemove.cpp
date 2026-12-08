@@ -5,6 +5,7 @@
 #include "MCPasses.h"
 #include "MCRun.h"
 #include "MCSettings.h"
+#include "MCTranslucent.h"
 #include "AssetCompilingManager.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "DatasmithScene.h"
@@ -336,9 +337,17 @@ FMCRemovalPlan PlanRemoval(const FString& ScenePath, bool bForReimport)
 
 	TArray<FString> Unknown;
 	TArray<FName> ToDelete;
+	// A masked copy made by a later pass run is not in the recorded list, but it belongs to the
+	// material it was copied from.
+	auto IsCopyOfOwned = [&Owned](const FName& Package)
+	{
+		const FString Name = Package.ToString();
+		return Name.EndsWith(MCTranslucent::VariantSuffix)
+			&& Owned.Contains(FName(*Name.LeftChop(FCString::Strlen(MCTranslucent::VariantSuffix))));
+	};
 	for (const FName& Package : Scan.Packages)
 	{
-		if (Owned.Contains(Package))
+		if (Owned.Contains(Package) || IsCopyOfOwned(Package))
 		{
 			ToDelete.Add(Package);
 		}

@@ -11,7 +11,7 @@ body:
     attributes:
       label: Model Constructor version
       description: Shown in Edit > Plugins, or in ModelConstructor.uplugin.
-      placeholder: "1.0.0"
+      placeholder: "1.2.0"
     validations:
       required: true
   - type: input
@@ -40,6 +40,17 @@ body:
         - Twin Sync Model
         - Twin Sync Model with Collision
         - A project template
+        - Not an import problem
+    validations:
+      required: true
+  - type: dropdown
+    id: translucent
+    attributes:
+      label: Translucent choice
+      description: The Translucent drop-down on the Import page or in the Re-import section.
+      options:
+        - True translucency
+        - Masked (dithered, on Nanite)
         - Not an import problem
     validations:
       required: true
