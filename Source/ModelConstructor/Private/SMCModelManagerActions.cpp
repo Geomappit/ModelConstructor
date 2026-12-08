@@ -38,6 +38,8 @@ TSharedRef<SWidget> SMCModelManager::MakeMoreMenu()
 	auto HasSelection = [this]() { return Selected().IsValid(); };
 	auto HasSource = [this]() { const FEntry Item = Selected(); return Item.IsValid() && !Item->SourceFile.IsEmpty(); };
 	auto HasSettings = [this]() { const FEntry Item = Selected(); return Item.IsValid() && Item->bHasSettings; };
+	auto IsManaged = [this]() { const FEntry Item = Selected(); return Item.IsValid() && !Item->ImportId.IsEmpty(); };
+	auto IsOtherImport = [this]() { const FEntry Item = Selected(); return Item.IsValid() && Item->ImportId.IsEmpty(); };
 
 	FMenuBuilder Menu(true, nullptr);
 	Menu.AddMenuEntry(LOCTEXT("CopyPath", "Copy scene path"), LOCTEXT("CopyPathTip", "Copy the scene asset's object path."), FSlateIcon(),
@@ -50,6 +52,13 @@ TSharedRef<SWidget> SMCModelManager::MakeMoreMenu()
 	Menu.AddMenuEntry(LOCTEXT("SaveAsTemplate", "Save import settings as template..."),
 		LOCTEXT("SaveAsTemplateTip", "Make a project template from the settings this model was imported with, then open it on the Settings page."), FSlateIcon(),
 		Action([this]() { OnSaveAsTemplate(); }, HasSettings));
+	Menu.AddSeparator();
+	Menu.AddMenuEntry(LOCTEXT("RemoveCopies", "Remove unused masked copies..."),
+		LOCTEXT("RemoveCopiesTip", "Delete the _Dithered material copies left by an earlier Masked run. Only for a model that is now in True translucency, where nothing draws them."), FSlateIcon(),
+		Action([this]() { OnRemoveMaskedCopies(); }, IsManaged));
+	Menu.AddMenuEntry(LOCTEXT("Adopt", "Adopt into Model Constructor..."),
+		LOCTEXT("AdoptTip", "Record a scene that was imported another way as a model, so it can be given a category and removed here."), FSlateIcon(),
+		Action([this]() { OnAdopt(); }, IsOtherImport));
 	return Menu.MakeWidget();
 }
 
@@ -159,6 +168,70 @@ void SMCModelManager::SetCategory(const FString& Category)
 	Refresh();
 }
 
+bool SMCModelManager::OpenModelLevel(const FMCSceneEntry& Entry, const FText& Reason)
+{
+	const FString Level = !Entry.LevelPath.IsEmpty() ? Entry.LevelPath : (Entry.Levels.Num() > 0 ? Entry.Levels[0] : FString());
+	if (Level.IsEmpty() || MCModels::CurrentMapPackage() == Level)
+	{
+		return true;
+	}
+	const FText Question = FText::Format(LOCTEXT("OpenModelLevel", "{0}\n\nOpen {1} now? You are asked to save unsaved level changes first."), Reason, FText::FromString(Level));
+	return FMessageDialog::Open(EAppMsgType::YesNo, Question) == EAppReturnType::Yes && UMCLibrary::OpenLevel(Level);
+}
+
+void SMCModelManager::OnRemoveMaskedCopies()
+{
+	const FEntry Item = Selected();
+	if (!Item.IsValid())
+	{
+		return;
+	}
+	const FText Question = FText::Format(LOCTEXT("RemoveCopiesAsk", "Delete the masked (_Dithered) material copies of {0}?\n\nThey are only deleted when the model is in True translucency, so nothing draws them. A later Masked run makes them again."),
+		FText::FromString(Item->DisplayName));
+	// Materials set on actors only show in the level, so the check for copies in use needs it open.
+	if (FMessageDialog::Open(EAppMsgType::YesNo, Question) != EAppReturnType::Yes
+		|| !OpenModelLevel(*Item, LOCTEXT("RemoveCopiesOpenLevel", "The check for copies still in use reads the model in its level, which is not the open one.")))
+	{
+		return;
+	}
+	FString Error;
+	const int32 Deleted = UMCLibrary::RemoveUnusedMaskedCopies(Item->ScenePath, Error);
+	FText Message = Deleted > 0
+		? FText::Format(LOCTEXT("RemoveCopiesDone", "{0} masked copies deleted."), FText::AsNumber(Deleted))
+		: LOCTEXT("RemoveCopiesNone", "This model has no masked copies to delete.");
+	if (!Error.IsEmpty())
+	{
+		Message = Deleted > 0 ? FText::Format(LOCTEXT("RemoveCopiesPartial", "{0}\n\n{1}"), Message, FText::FromString(Error)) : FText::FromString(Error);
+	}
+	FMessageDialog::Open(EAppMsgType::Ok, Message);
+	Refresh();
+}
+
+void SMCModelManager::OnAdopt()
+{
+	const FEntry Item = Selected();
+	if (!Item.IsValid())
+	{
+		return;
+	}
+	const FText Question = FText::Format(LOCTEXT("AdoptAsk", "Adopt {0} as a Model Constructor model?\n\nThis writes a record on the scene asset and saves it. {1} becomes the model folder: the model can then be given a category and removed here. Remove deletes only the assets the Datasmith scene lists, and stops if the folder holds anything else.\n\nRe-import stays unavailable, because the tool did not create the model's level."),
+		FText::FromString(Item->DisplayName), FText::FromString(Item->Folder));
+	if (FMessageDialog::Open(EAppMsgType::YesNo, Question) != EAppReturnType::Yes)
+	{
+		return;
+	}
+	FString Error;
+	const FString ScenePath = Item->ScenePath;
+	if (!UMCLibrary::AdoptModel(ScenePath, Error))
+	{
+		FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Error));
+		return;
+	}
+	CollapsedGroups.Remove(FString());
+	Refresh();
+	SelectScene(ScenePath);
+}
+
 void SMCModelManager::OnAssess()
 {
 	const FEntry Item = Selected();
@@ -167,14 +240,9 @@ void SMCModelManager::OnAssess()
 		return;
 	}
 	// The assessment reads actors, so the model's level has to be the open one.
-	const FString Level = !Item->LevelPath.IsEmpty() ? Item->LevelPath : (Item->Levels.Num() > 0 ? Item->Levels[0] : FString());
-	if (!Level.IsEmpty() && MCModels::CurrentMapPackage() != Level)
+	if (!OpenModelLevel(*Item, LOCTEXT("AssessOpenLevel", "The assessment reads the model in its level, which is not the open one.")))
 	{
-		const FText Question = FText::Format(LOCTEXT("AssessOpenLevel", "The assessment reads the model in its level, which is not the open one.\n\nOpen {0} now? You are asked to save unsaved level changes first."), FText::FromString(Level));
-		if (FMessageDialog::Open(EAppMsgType::YesNo, Question) != EAppReturnType::Yes || !UMCLibrary::OpenLevel(Level))
-		{
-			return;
-		}
+		return;
 	}
 
 	const FMCAssessment Assessment = UMCLibrary::AssessModel(Item->ScenePath, /*bWriteReport*/ true);

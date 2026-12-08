@@ -2,6 +2,7 @@
 
 #include "MCLibrary.h"
 #include "MCAssess.h"
+#include "MCMaintain.h"
 #include "MCModels.h"
 #include "MCPasses.h"
 #include "MCRemove.h"
@@ -720,6 +721,23 @@ FMCRemovalPlan UMCLibrary::PlanRemoveModel(const FString& ScenePath)
 FMCRemovalResult UMCLibrary::RemoveModel(const FString& ScenePath, const FString& Fingerprint)
 {
 	return MCRemove::Remove(ScenePath, Fingerprint, /*bForReimport*/ false);
+}
+
+int32 UMCLibrary::RemoveUnusedMaskedCopies(const FString& ScenePath, FString& OutError)
+{
+	const TArray<FMCSceneEntry> Scenes = MCModels::FindScenes(/*bIncludePlugins*/ true);
+	const FMCSceneEntry* Entry = Scenes.FindByPredicate([&ScenePath](const FMCSceneEntry& Scene) { return Scene.ScenePath == ScenePath; });
+	if (!Entry || Entry->ImportId.IsEmpty())
+	{
+		OutError = FString::Printf(TEXT("Not a model managed by Model Constructor: %s"), *ScenePath);
+		return 0;
+	}
+	return MCMaintain::RemoveUnusedMaskedCopies(Entry->Folder, OutError);
+}
+
+bool UMCLibrary::AdoptModel(const FString& ScenePath, FString& OutError)
+{
+	return MCMaintain::Adopt(ScenePath, OutError);
 }
 
 #undef LOCTEXT_NAMESPACE

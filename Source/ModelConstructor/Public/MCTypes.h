@@ -189,6 +189,10 @@ struct MODELCONSTRUCTOR_API FMCSceneEntry
 	/** A label the user gives the model to group the model list. Empty when none is set. */
 	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
 	FString Category;
+
+	/** How translucent materials were handled at the last import or re-import, as shown on the Import page. Empty when not recorded. */
+	UPROPERTY(BlueprintReadOnly, Category = "Model Constructor")
+	FString TranslucentMode;
 };
 
 /** How much of a model could be instanced, and how its translucent geometry is laid out. Read only: building one changes nothing. */

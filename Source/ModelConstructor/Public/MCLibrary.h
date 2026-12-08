@@ -88,4 +88,18 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Model Constructor")
 	static FMCRemovalResult RemoveModel(const FString& ScenePath, const FString& Fingerprint);
+
+	/**
+	 * Deletes the masked copies of a model that is in True translucency, where nothing draws them, and returns how many.
+	 * Refuses while a translucent mesh of the model is on Nanite. The model's level should be open.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Model Constructor")
+	static int32 RemoveUnusedMaskedCopies(const FString& ScenePath, FString& OutError);
+
+	/**
+	 * Records a Datasmith scene imported another way as a model, so it can be given a category and removed here.
+	 * The scene asset's folder becomes the model folder. Re-import stays unavailable, because the tool did not create the level.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Model Constructor")
+	static bool AdoptModel(const FString& ScenePath, FString& OutError);
 };
