@@ -2,6 +2,7 @@
 
 #include "MCMaintain.h"
 #include "MCModels.h"
+#include "MCNanite.h"
 #include "MCRemove.h"
 #include "MCRun.h"
 #include "MCSettings.h"
@@ -46,7 +47,7 @@ int32 RemoveUnusedMaskedCopies(const FString& Folder, FString& OutError)
 	int32 OnNanite = 0;
 	for (const UStaticMesh* Mesh : MeshUse.Translucent)
 	{
-		OnNanite += Mesh && Mesh->NaniteSettings.bEnabled ? 1 : 0;
+		OnNanite += Mesh && MCNanite::Get(Mesh).bEnabled ? 1 : 0;
 	}
 	if (OnNanite > 0)
 	{

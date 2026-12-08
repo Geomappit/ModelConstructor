@@ -5,6 +5,7 @@
 #include "MCPasses.h"
 #include "MCAssess.h"
 #include "MCModels.h"
+#include "MCNanite.h"
 #include "MCSchedule.h"
 #include "MCSettings.h"
 #include "MCTranslucent.h"
@@ -72,7 +73,7 @@ void RunReport(const FContext& Context, FMCImportResult& Result, FMCStageResult&
 	for (UStaticMesh* Mesh : Meshes)
 	{
 		// With true translucency a mesh that uses glass is off Nanite on purpose.
-		if (S.bEnableNanite && !Mesh->NaniteSettings.bEnabled && !(bKeepTranslucent && MeshUse.Translucent.Contains(Mesh)))
+		if (S.bEnableNanite && !MCNanite::Get(Mesh).bEnabled && !(bKeepTranslucent && MeshUse.Translucent.Contains(Mesh)))
 		{
 			NaniteOff.Add(Mesh->GetName());
 		}

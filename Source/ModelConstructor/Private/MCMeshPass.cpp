@@ -5,6 +5,7 @@
 // PostEditChange caused when collision and Nanite were set separately.
 
 #include "MCPasses.h"
+#include "MCNanite.h"
 #include "MCRun.h"
 #include "MCSettings.h"
 #include "MCTranslucent.h"
@@ -39,9 +40,9 @@ namespace
 	FMeshNaniteSettings MakeNanite(const UStaticMesh* Mesh, const UMCSettings& S, bool bEnabled)
 	{
 		// Starts from the mesh's current settings, so fields this pass does not set keep their values.
-		FMeshNaniteSettings Nanite = Mesh->NaniteSettings;
+		FMeshNaniteSettings Nanite = MCNanite::Get(Mesh);
 		Nanite.bEnabled = bEnabled;
-		Nanite.bPreserveArea = S.bPreserveArea;
+		MCNanite::SetPreserveArea(Nanite, S.bPreserveArea);
 		Nanite.bExplicitTangents = false;
 		Nanite.bLerpUVs = true;
 		Nanite.PositionPrecision = S.PositionPrecision;
@@ -132,7 +133,7 @@ namespace
 		}
 		if (Plan.bNanite)
 		{
-			Mesh->NaniteSettings = Plan.Nanite;
+			MCNanite::Set(Mesh, Plan.Nanite);
 		}
 		if (Plan.bBuild)
 		{
@@ -267,7 +268,7 @@ void RunMeshes(const FContext& Context, FMCStageResult& Stage)
 			NavigationOff.Add(Mesh->GetName());
 		}
 		Plan.Nanite = MakeNanite(Mesh, S, bNanite);
-		Plan.bNanite = !(Mesh->NaniteSettings == Plan.Nanite);
+		Plan.bNanite = !(MCNanite::Get(Mesh) == Plan.Nanite);
 		const FMeshBuildSettings& CurrentBuild = Mesh->GetSourceModel(0).BuildSettings;
 		Plan.Build = MakeBuild(CurrentBuild, S);
 		Plan.bBuild = !(CurrentBuild == Plan.Build);
