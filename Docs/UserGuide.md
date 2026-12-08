@@ -178,13 +178,15 @@ Lists every Datasmith scene in the project, with its name, the date it was last 
 
 Datasmith scenes that were not imported with Model Constructor are listed under **Other imports**, at the bottom of the list with a near-black label. The group starts folded; click its heading to open it. These models can be viewed and assessed, but not re-imported, removed or given a category here.
 
+![The More menu on a scene under Other imports, with Adopt into Model Constructor selected](Images/menu-adopt.png)
+
 **Adopt** records one of them as a model. It writes an import id, the folder and the source file on the scene asset and saves it. Nothing else is changed or moved.
 
 - The model folder is the folder the scene asset is in. Adopt refuses when that is a content root, the import destination folder, or holds another Datasmith scene.
 - The model can then be given a category, renamed and removed. Remove deletes only the assets the Datasmith scene lists, and still refuses if the folder holds anything else or if a level outside the folder uses the model.
 - Re-import stays unavailable, because the tool did not create the model's level. To get it, remove the model and import the file with Model Constructor.
 
-![The Model Manager page, with the model list grouped by category and the selected model's details](Images/page-model-manager.png)
+![The Model Manager page, with the model list grouped by category, the selected model's details and a note that its source file is newer than the import](Images/page-overview.png)
 
 ## Re-import a model
 
