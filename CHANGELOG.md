@@ -13,6 +13,7 @@ Notable changes to Model Constructor, newest first. Version numbers follow [Sema
 - **Model Manager:** a **Show source file** button opens the source file's folder in the system file browser. Scenes that were not imported with Model Constructor are grouped under **Other imports**, which starts folded. The button row wraps on a narrow panel.
 - **Model name** is ticked by default and filled in from the file you pick. An empty name uses the file name instead of stopping the import.
 - **Assessment:** the translucent geometry section gives triangle counts for the model and for its fully translucent meshes.
+- **Remove and Re-import** accept a `<Material>_Dithered` copy made by a later pass run, for example `UMCLibrary.RunPasses` with Masked on an existing model. Before, the copy was reported as not created by the import and blocked both.
 - `UMCSettings` replaces `bConvertTranslucentToMaskedWithDither` with `TranslucentHandling`, so scripts that set the old property need the new one.
 - Saved settings and models recorded with the old option are read as Masked when it was on, and True translucency otherwise.
 
