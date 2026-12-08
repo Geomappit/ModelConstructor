@@ -525,6 +525,15 @@ FMCRemovalResult Remove(const FString& ScenePath, const FString& Fingerprint, bo
 	return Result;
 }
 
+bool DeletePackages(const TArray<FString>& Packages, int32& OutDeleted, FString& OutError)
+{
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	FlushAsyncLoading();
+	return UsesSourceControl()
+		? EngineDelete(Packages, OutDeleted, OutError)
+		: UnloadAll(Packages, OutError) && DeleteFiles(Packages, OutDeleted, OutError);
+}
+
 FString CheckEditorReady(const FString& Folder, const TArray<FString>& Packages)
 {
 	if (!GEditor)

@@ -48,6 +48,18 @@ namespace MCTranslucent
 	/** True when Instance is a copy made by this pass rather than part of the import. */
 	bool IsVariant(const UMaterialInstanceConstant* Instance);
 
+	/** Every masked copy in the folder. */
+	TArray<UMaterialInstanceConstant*> FindVariants(const FString& Folder);
+
+	/** The material or instance a copy was made for, or null when it is gone. */
+	UMaterialInterface* FindVariantSource(const UMaterialInstanceConstant* Variant);
+
+	/**
+	 * Takes the masked copy off the material or instance it was made for, so nothing refers to the copy.
+	 * True when the override was changed. An override that points anywhere else is left as it is.
+	 */
+	bool ClearVariantOverride(UMaterialInterface* Source);
+
 	/**
 	 * Makes or updates the masked copy of a translucent material in the folder and sets it as that
 	 * material's Nanite override. The material itself stays translucent, so meshes off Nanite and the
