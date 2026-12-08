@@ -30,7 +30,7 @@ namespace
 	/** Tags small enough for the asset registry. The manifest and the settings record stay out of it. */
 	const TCHAR* RegistryTags[] = {
 		Tags::ImportId, Tags::DisplayName, Tags::Folder, Tags::Level, Tags::CreatedLevel,
-		Tags::ImportedAt, Tags::SourceFile, Tags::HasSettings, Tags::Template, Tags::Category };
+		Tags::ImportedAt, Tags::SourceFile, Tags::HasSettings, Tags::Template, Tags::Translucent, Tags::Category };
 
 	UEditorAssetSubsystem* AssetSubsystem()
 	{
@@ -105,6 +105,7 @@ namespace
 		Entry.bCreatedLevel = Get(Tags::CreatedLevel) == TEXT("true");
 		Entry.bHasSettings = Get(Tags::HasSettings) == TEXT("true");
 		Entry.TemplateName = MCTemplates::CurrentName(Get(Tags::Template));
+		Entry.TranslucentMode = Get(Tags::Translucent);
 
 		FDateTime ImportedAt;
 		if (FDateTime::ParseIso8601(*Get(Tags::ImportedAt), ImportedAt))
@@ -515,6 +516,11 @@ int32 WriteManifest(UObject* Scene, const FString& Folder)
 	SetTag(Scene, Tags::ManifestSize, FString::FromInt(RawSize));
 	Scene->MarkPackageDirty();
 	return Relative.Num();
+}
+
+FString TranslucentLabel(EMCTranslucentHandling Mode)
+{
+	return StaticEnum<EMCTranslucentHandling>()->GetDisplayNameTextByValue(static_cast<int64>(Mode)).ToString();
 }
 
 FString ExportSettings(const UMCSettings& Settings)
