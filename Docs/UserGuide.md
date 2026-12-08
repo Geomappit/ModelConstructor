@@ -1,6 +1,6 @@
 # Model Constructor user guide
 
-Model Constructor 1.0.0, an editor plugin for Unreal Engine 5.4 to 5.8. It imports a Datasmith file into its own content folder and level, prepares it for Nanite, and lets you re-import or remove it later. For an overview, see the [README](../README.md).
+Model Constructor 1.2.0, an editor plugin for Unreal Engine 5.4 to 5.8. It imports a Datasmith file into its own content folder and level, prepares it for Nanite, and lets you re-import or remove it later. For an overview, see the [README](../README.md).
 
 Imported models do not depend on this plugin. You can disable or remove it and the models still open and package.
 
