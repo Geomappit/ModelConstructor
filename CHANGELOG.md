@@ -2,7 +2,7 @@
 
 Notable changes to Model Constructor, newest first. Version numbers follow [Semantic Versioning](https://semver.org/).
 
-## 1.2.0 - Unreleased
+## 1.2.0 - 2026-12-08
 
 - **Translucent materials** are now a choice on the Import page and in the Re-import section, recorded with the model. It replaces the template option Convert Translucent To Masked With Dither.
   - **True translucency** (default): glass stays translucent. Meshes that use a translucent material are left off Nanite so the engine draws them in full; every other mesh uses Nanite.
