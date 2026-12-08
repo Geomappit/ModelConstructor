@@ -61,7 +61,7 @@ The Twin Sync templates are for models from [Twin Sync Studio](https://graphl.te
 - Traces against complex collision do not need CPU access. CPU access is for runtime code that reads mesh vertices, and it adds memory to every mesh.
 - On schedule models, hidden elements still have their collision unless your schedule code turns it off.
 
-![The Settings page, with the template list and the selected template's settings](Images/settings-page.png)
+![The Settings page, with the template list and the selected template's settings](Images/page-settings.png)
 
 ## Import a model
 
@@ -75,7 +75,7 @@ The Twin Sync templates are for models from [Twin Sync Studio](https://graphl.te
 
 When the import finishes, the stage table shows what each stage did and the warnings box under it lists anything worth checking. Collision Mode None is a choice, so the meshes it affects are only counted in the Output Log, not listed as warnings.
 
-![The Import page after an import, with the results table for each stage](Images/import-page.png)
+![The Import page after an import, with the results table for each stage](Images/page-import.png)
 
 ### What the import does
 
@@ -184,7 +184,7 @@ Datasmith scenes that were not imported with Model Constructor are listed under 
 - The model can then be given a category, renamed and removed. Remove deletes only the assets the Datasmith scene lists, and still refuses if the folder holds anything else or if a level outside the folder uses the model.
 - Re-import stays unavailable, because the tool did not create the model's level. To get it, remove the model and import the file with Model Constructor.
 
-![The Model Manager page, with the model list grouped by category and the selected model's details](Images/model-manager.png)
+![The Model Manager page, with the model list grouped by category and the selected model's details](Images/page-model-manager.png)
 
 ## Re-import a model
 
@@ -196,7 +196,7 @@ Re-import replaces a model with a fresh import of its source, in the same folder
 4. **Translucent:** starts on the choice the model was last imported with. Change it to switch the model between true translucency and masked glass.
 5. Check the line above **Re-import...** in the section: it names the folder that will be replaced, or why it can't run. Press it. The window shows what will be deleted. Press **Re-import** in the window to go ahead, or **Cancel**.
 
-![The Re-import section, with the source file, settings and translucent choice](Images/reimport-section.png)
+![The Re-import section, with the source file, settings and translucent choice](Images/section-reimport.png)
 
 To change one setting for a re-import, use **More > Save import settings as template...**, change it on the Settings page, then choose that template under Settings.
 

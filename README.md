@@ -22,7 +22,7 @@ Model Constructor imports a Datasmith file into its own folder and level, prepar
 
 Imported models don't need this plugin. You can share, package or ship them without it.
 
-![The Import page after an import: the template, source file, destination and translucent choice at the top, then the results table listing each stage with what changed and how long it took](Docs/Images/import-page.png)
+![The Import page after an import: the template, source file, destination and translucent choice at the top, then the results table listing each stage with what changed and how long it took](Docs/Images/page-import.png)
 
 ## Contents
 
@@ -138,7 +138,7 @@ Translucent materials are not part of a template. **Translucent** on the Import 
 - Project templates are text files in `Config/ModelConstructor/Templates`. Commit that folder so everyone on the project imports the same way.
 - Each model records the settings it was imported with, so a re-import can use them again.
 
-![The Settings page: the template list on the left with the built-in and project templates, and a project template's Nanite, collision and material settings on the right with the collision choices open](Docs/Images/settings-page.png)
+![The Settings page: the template list on the left with the built-in and project templates, and a project template's Nanite, collision and material settings on the right with the collision choices open](Docs/Images/page-settings.png)
 
 <details>
 <summary><b>Default settings shared by all four templates</b></summary>
@@ -215,9 +215,9 @@ Import time depends on model size, mesh complexity and the template. As a guide,
 
 Both work on models imported with Model Constructor into their own level. A Datasmith scene imported another way can be adopted from **More > Adopt into Model Constructor...**, which lets it take a category and be removed here. Re-import stays unavailable for it.
 
-![The Re-import section under the model details: source file, settings, the translucent choice and the line that names the folder to be replaced](Docs/Images/reimport-section.png)
+![The Re-import section under the model details: source file, settings, the translucent choice and the line that names the folder to be replaced](Docs/Images/section-reimport.png)
 
-![The Model Manager page: the list of models grouped under coloured category headings on the left, and the selected model's level, scene asset, template and source file on the right, with Re-import and Remove buttons](Docs/Images/model-manager.png)
+![The Model Manager page: the list of models grouped under coloured category headings on the left, and the selected model's level, scene asset, template and source file on the right, with Re-import and Remove buttons](Docs/Images/page-model-manager.png)
 
 ## Twin Sync models
 
@@ -249,7 +249,7 @@ The [user guide](Docs/UserGuide.md#python-and-blueprint) lists every function, w
 - **[User guide](Docs/UserGuide.md):** the same detail as a document.
 - **[Changelog](CHANGELOG.md):** what changed in each release.
 
-![The Guide page inside the tool: a contents list on the left and the quick start and page descriptions on the right](Docs/Images/guide-page.png)
+![The Guide page inside the tool: a contents list on the left and the quick start and page descriptions on the right](Docs/Images/page-guide.png)
 
 ## Limitations
 
