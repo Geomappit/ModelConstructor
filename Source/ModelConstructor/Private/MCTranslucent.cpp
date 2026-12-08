@@ -67,7 +67,7 @@ namespace
 	 * Writes the Nanite override stored on a material or material instance.
 	 * The engine's own setters are not exported from its module, so the fields are written as properties.
 	 */
-	bool WriteOverride(UMaterialInterface* Owner, UMaterialInterface* OverrideMaterial, bool bEnable)
+	bool StoreOverride(UMaterialInterface* Owner, UMaterialInterface* OverrideMaterial)
 	{
 		const FStructProperty* Property = FindFProperty<FStructProperty>(Owner->GetClass(), TEXT("NaniteOverrideMaterial"));
 		if (!Property || !Property->Struct)
@@ -83,19 +83,18 @@ namespace
 		{
 			return false;
 		}
-		Enable->SetPropertyValue_InContainer(Value, bEnable);
+		Enable->SetPropertyValue_InContainer(Value, true);
 		EditorValue->SetObjectPropertyValue_InContainer(Value, OverrideMaterial);
 		if (CookedValue)
 		{
 			CookedValue->SetObjectPropertyValue_InContainer(Value, OverrideMaterial);
 		}
-		return true;
-	}
-
-	bool StoreOverride(UMaterialInterface* Owner, UMaterialInterface* OverrideMaterial)
-	{
 		// Read back through the engine, so a field that does not take effect is reported instead of passing silently.
-		return WriteOverride(Owner, OverrideMaterial, /*bEnable*/ true) && Owner->GetNaniteOverride(TMicRecursionGuard()) == OverrideMaterial;
+		if (Owner->GetNaniteOverride(TMicRecursionGuard()) != OverrideMaterial)
+		{
+			return false;
+		}
+		return true;
 	}
 
 	bool HasMaskedBlendOverride(const UMaterialInstanceConstant* Instance)
@@ -241,40 +240,6 @@ bool IsVariant(const UMaterialInstanceConstant* Instance)
 	const FString SourcePackage = Instance->GetPackage()->GetName().LeftChop(FCString::Strlen(VariantSuffix));
 	const FString SourcePath = SourcePackage + TEXT(".") + SourceName;
 	return FindObject<UMaterialInterface>(nullptr, *SourcePath) != nullptr || FPackageName::DoesPackageExist(SourcePackage);
-}
-
-TArray<UMaterialInstanceConstant*> FindVariants(const FString& Folder)
-{
-	return MCPasses::LoadAssets<UMaterialInstanceConstant>(Folder).FilterByPredicate(
-		[](const UMaterialInstanceConstant* Instance) { return IsVariant(Instance); });
-}
-
-UMaterialInterface* FindVariantSource(const UMaterialInstanceConstant* Variant)
-{
-	const int32 SuffixLength = FCString::Strlen(VariantSuffix);
-	const FString SourcePackage = Variant->GetPackage()->GetName().LeftChop(SuffixLength);
-	const FString SourcePath = SourcePackage + TEXT(".") + Variant->GetName().LeftChop(SuffixLength);
-	if (UMaterialInterface* Loaded = FindObject<UMaterialInterface>(nullptr, *SourcePath))
-	{
-		return Loaded;
-	}
-	return FPackageName::DoesPackageExist(SourcePackage) ? LoadObject<UMaterialInterface>(nullptr, *SourcePath, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
-}
-
-bool ClearVariantOverride(UMaterialInterface* Source)
-{
-	const UMaterialInstanceConstant* Variant = FindVariant(Source);
-	if (!Variant || Source->GetNaniteOverride(TMicRecursionGuard()) != Variant)
-	{
-		return false;
-	}
-	Source->Modify();
-	if (!WriteOverride(Source, nullptr, /*bEnable*/ false))
-	{
-		return false;
-	}
-	Source->MarkPackageDirty();
-	return true;
 }
 
 bool SetMaterialVariant(UMaterial* Material, bool& bOutChanged)

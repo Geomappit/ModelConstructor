@@ -29,8 +29,6 @@ namespace MCModels
 		inline const TCHAR* HasSettings = TEXT("ModelConstructor.HasSettings");
 		/** The template the import started from, with " (changed)" when settings were edited after choosing it. */
 		inline const TCHAR* Template = TEXT("ModelConstructor.Template");
-		/** The translucent mode of the last import, as shown to the user. */
-		inline const TCHAR* Translucent = TEXT("ModelConstructor.Translucent");
 		/** The settings used for the last import, one Name=Value line each. */
 		inline const TCHAR* Settings = TEXT("ModelConstructor.Settings");
 		/** The packages the import created, relative to the folder, compressed and base64 encoded. */
@@ -76,9 +74,6 @@ namespace MCModels
 
 	/** Reads lines written by ExportSettings. Unknown names are skipped, so records from other versions still load. */
 	bool ImportSettings(const FString& Text, UMCSettings& Target);
-
-	/** The name a translucent mode is shown under. */
-	FString TranslucentLabel(EMCTranslucentHandling Mode);
 
 	/** Loads the settings recorded on a scene into Target. False when none were recorded. */
 	bool ReadRecordedSettings(const FString& ScenePath, UMCSettings& Target);

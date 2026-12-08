@@ -282,17 +282,6 @@ void RunReport(const FContext& Context, FMCImportResult& Result, FMCStageResult&
 		}
 	}
 
-	if (!bKeepTranslucent)
-	{
-		const int32 Made = Context.Counters.FindRef(TEXT("MaskedCopiesMade"));
-		const int32 Reused = Context.Counters.FindRef(TEXT("MaskedCopiesReused"));
-		const int32 Failed = Context.Counters.FindRef(TEXT("MaskedCopiesFailed"));
-		if (Made + Reused + Failed > 0)
-		{
-			Result.Notes.Add(FString::Printf(TEXT("Masked copies: %d made, %d reused from an earlier run, %d failed."), Made, Reused, Failed));
-		}
-	}
-
 	if (S.bScheduleAnimationSupport && (ScheduleMaterials > 0 || ScheduleActors > 0))
 	{
 		const UMaterialFunctionInterface* Function = nullptr;
